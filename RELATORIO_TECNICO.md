@@ -6,8 +6,8 @@ A plataforma **RIATOTAI** (*RIAT Optimization Through Artificial Intelligence*) 
 
 O sistema combina:
 - **Gestão persistente de perfis de clientes** numa base de dados relacional SQLite ([riatotai.db](riatotai.db)), evitando a repetição da caracterização da empresa em visitas posteriores.
-- **Motor de otimização inteligente** ([optimize_dimensions_for_profile](backend.py#L842-L975)) que filtra e prioriza dinamicamente as 16 dimensões do referencial RIAT em função do perfil estrutural da empresa e dos parâmetros técnicos/comerciais do projeto.
-- **Diagnóstico visual, histórico auditável e exportação vetorial em PDF** sem dependências externas de geração documental.
+- **Arquitetura Híbrida de IA (Gemini API + Fallback Local)** ([generate_ai_questionnaire](backend.py) e [generate_ai_report_analysis](backend.py)): utiliza IA generativa (`gemini-3-flash-preview`, com fallback automático entre modelos) para selecionar dimensões críticas e **reescrever perguntas e orientações de evidência à medida do CAE, dimensão, perfil financeiro e descrição do projeto**, recorrendo automaticamente ao motor determinístico local caso não exista chave ou falhe a ligação à internet.
+- **Diagnóstico visual, deteção de incoerências, histórico auditável e exportação vetorial em PDF** sem dependências externas de geração documental.
 
 ---
 
@@ -20,7 +20,8 @@ flowchart LR
     U["Utilizador (Browser)"] --> UI["app.py (Interface Streamlit)"]
     UI --> AUTH["Gestao de Sessao e Navegacao Condicional"]
     UI --> THEME["Temas Claro/Escuro e Idioma PT/EN"]
-    UI --> AI["backend.py: Motor de Otimizacao IA"]
+    UI --> AI["backend.py: IA Hibrida (Gemini API + Regras)"]
+    AI --> GEM["Google Gemini Developer API (JSON Estruturado)"]
     UI --> DB["backend.py: Camada CRUD SQLite"]
     UI --> PDF["backend.py: Gerador PDF Vetorial"]
     DB --> SQL[("riatotai.db (SQLite)")]
@@ -33,7 +34,8 @@ flowchart LR
 | :--- | :--- |
 | [app.py](app.py) | Camada de apresentação Streamlit: 5 páginas, gestão de `st.session_state`, CSS dinâmico (tema claro/escuro), traduções PT/EN, gráfico radar Plotly e visualização de relatórios. |
 | [backend.py](backend.py) | Catálogos bilingues do domínio (16 dimensões RIAT, setores, programas, fases), persistência relacional SQLite (`companies` e `assessments`), motor de otimização IA e gerador nativo de PDF (`%PDF-1.4`). |
-| [riatotai.db](riatotai.db) | Base de dados SQLite local criada automaticamente no arranque, com dados iniciais de demonstração (`BioPlast Innovation, Lda.`). |
+| [riatotai.db](riatotai.db) | Base de dados SQLite local criada automaticamente no arranque, com migração não destrutiva de colunas e dados iniciais de demonstração. |
+| [.env.example](.env.example) | Modelo de configuração local da `GEMINI_API_KEY` e `GEMINI_MODEL` (o ficheiro real `.env` é excluído do Git via [.gitignore](.gitignore)). |
 | `assets/` | Logótipos vetoriais em PNG de alta resolução (`logo-blue.png`, `logo-light.png`) carregados em `base64` data URI para nitidez independente da densidade de ecrã. |
 
 ---
@@ -97,6 +99,7 @@ erDiagram
         TEXT contact_name
         INTEGER contact_role_idx
         TEXT contact_email
+        TEXT activity_desc
         INTEGER default_program_idx
         INTEGER default_investment_idx
         INTEGER default_objective_idx
@@ -109,6 +112,7 @@ erDiagram
         TEXT code UK
         INTEGER company_id FK
         TEXT project_name
+        TEXT project_desc
         INTEGER program_idx
         INTEGER investment_idx
         INTEGER objective_idx
@@ -119,7 +123,11 @@ erDiagram
         INTEGER srl
         TEXT selected_dimensions_json
         TEXT ai_reasons_json
+        TEXT custom_questions_json
         TEXT answers_json
+        TEXT justifications_json
+        TEXT ai_report_json
+        TEXT ai_mode
         INTEGER total_score
         INTEGER max_possible
         REAL avg_score
@@ -130,14 +138,25 @@ erDiagram
 ```
 
 - **Chave de negócio (`nif`)**: permite a operação idempotente `upsert_company`, atualizando perfis existentes sem duplicar registos.
-- **Rastreabilidade completa**: cada avaliação guarda em formato JSON as dimensões selecionadas pela IA (`selected_dimensions_json`), as justificações aplicadas (`ai_reasons_json`) e cada resposta individual (`answers_json`), garantindo reprodutibilidade histórica mesmo que as regras evoluam no futuro.
+- **Rastreabilidade completa**: cada avaliação guarda em formato JSON as dimensões selecionadas pela IA (`selected_dimensions_json`), as justificações aplicadas (`ai_reasons_json`), as **perguntas personalizadas geradas pelo Gemini** (`custom_questions_json`), as respostas e evidências do utilizador (`answers_json`, `justifications_json`), o relatório narrativo IA (`ai_report_json`) e o motor utilizado (`ai_mode`: `gemini` ou `rules`).
 
 ---
 
 ## 5. Como a IA Otimiza os Questionários RIAT
 
 > [!NOTE]
-> **Natureza do Motor de IA:** Na versão atual, a otimização é implementada como um **Sistema Especialista Baseado em Regras (*Rule-Based Inference Engine*)** em [optimize_dimensions_for_profile](backend.py#L842-L975). Esta abordagem garante **determinismo, auditabilidade total, explicabilidade imediata (XAI)** em português e inglês, latência nula e independência de APIs externas pagas.
+> **Arquitetura Híbrida (IA Generativa + Fallback Determinístico):** A plataforma integra a **Gemini Developer API** (`gemini-3-flash-preview`, com fallback automático para `gemini-flash-lite-latest` e `gemini-flash-latest` via cabeçalho `x-goog-api-key`) com resposta forçada em JSON estruturado (`responseMimeType: "application/json"`). Caso não exista `GEMINI_API_KEY` configurada em `.env` ou falhe a ligação à rede, o sistema ativa automaticamente o **Motor Local Baseado em Regras** (`optimize_dimensions_for_profile`), garantindo 100% de disponibilidade.
+
+### 5.0. Personalização Generativa com Gemini API (`generate_ai_questionnaire` e `generate_ai_report_analysis`)
+
+Quando o modo **Gemini API** está ativo, cada auditoria realiza apenas **2 chamadas à API** (zero consumo adicional durante a navegação, consulta de histórico ou exportação PDF):
+
+1. **Geração do Questionário Afinado (`generate_ai_questionnaire`)**:
+   - Envia o perfil completo da empresa (`CAE`, setor, dimensão, n.º de trabalhadores, formação superior, faturação, exportações, autonomia financeira, região, histórico de apoios e descrição da atividade) e do projeto (descrição, programa, investimento, objetivo, âmbito, fase e `TRL/MRL/SRL`).
+   - O Gemini seleciona entre 6 e 11 dimensões críticas das 16 dimensões RIAT, justifica a seleção e **redige perguntas concretas e orientações de evidência adaptadas ao negócio daquela empresa** (ex.: para *CAE 22292 — plásticos*, pergunta sobre libertação de microplásticos biodegradáveis e economia circular; para *CAE 62010 — software*, pergunta sobre *AI Act* e RGPD).
+2. **Análise Crítica e Plano de Ação (`generate_ai_report_analysis`)**:
+   - Analisa o perfil em conjunto com as pontuações (1–7) e eventuais justificações/evidências preenchidas pelo utilizador.
+   - Produz uma **síntese executiva personalizada**, **alertas de coerência** (detetando contradições como `TRL` elevado com baixa maturidade tecnológica/legal) e um **plano de ação concreto** por dimensão, incluído tanto na interface como no relatório PDF exportado.
 
 ### 5.1. Base de Conhecimento: As 16 Dimensões RIAT
 
@@ -217,8 +236,8 @@ $$\text{Média} = \frac{\sum_{i=1}^{N} s_i}{N} \qquad \text{Alinhamento (\%)} = 
 
 ---
 
-## 7. Possíveis Evoluções Futuras
+## 7. Segurança, Quotas e Evoluções Futuras
 
-1. **Autenticação com Palavra-Passe / OAuth**: evoluir o acesso por NIF na Área de Cliente para credenciais com hash (`bcrypt`/`argon2`) caso a plataforma passe a ser exposta publicamente na internet.
-2. **Hibridização do Motor de IA com LLM**: manter as regras determinísticas para a seleção auditável de dimensões e integrar um modelo de linguagem (LLM) para analisar anexos de candidaturas e gerar sugestões textuais personalizadas por capítulo do dossier.
-3. **Migração para PostgreSQL**: graças à separação da camada CRUD em [backend.py](backend.py), a transição de SQLite para PostgreSQL em ambientes multi-utilizador concorrentes requer apenas a adaptação da função de ligação `_get_conn`.
+1. **Segurança e Privacidade da API**: a chave `GEMINI_API_KEY` reside exclusivamente no ficheiro local `.env` (ignorado pelo Git). Em ambiente académico utiliza-se o *Free Tier* (sujeito a limites dinâmicos de RPM/TPM/RPD por projeto); em produção comercial com dados reais confidenciais de empresas, deverá ser ativado o plano pago (*Pay-as-you-go*, sem utilização de dados para treino) ou um LLM alojado localmente.
+2. **Autenticação com Palavra-Passe / OAuth**: evoluir o acesso por NIF na Área de Cliente para credenciais com hash (`bcrypt`/`argon2`) caso a plataforma passe a ser exposta publicamente na internet.
+3. **Análise Documental e Migração para PostgreSQL**: expandir a integração Gemini para analisar anexos PDF do dossier de candidatura e, em cenários multi-utilizador concorrentes, migrar a função `_get_conn` de [backend.py](backend.py) de SQLite para PostgreSQL.

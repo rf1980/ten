@@ -11,7 +11,7 @@ import backend
 
 # Configuração da página
 st.set_page_config(
-    page_title="RIATOTAI — Smart RIAT Audit",
+    page_title="RIATOTAI - Smart RIAT Audit",
     page_icon="assets/logo-blue.png",
     layout="wide",
 )
@@ -122,7 +122,9 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "lbl_contact_name": "Responsável pela avaliação",
         "lbl_contact_role": "Função na empresa",
         "lbl_contact_email": "Email de contacto",
+        "lbl_activity_desc": "Breve descrição da atividade e produtos/serviços da empresa (para a IA afinar o questionário)",
         "lbl_proj_name": "Nome / Acrónimo do Projeto",
+        "lbl_project_desc": "Breve descrição do projeto a candidatar (objetivo técnico, inovação e mercado)",
         "lbl_program": "Programa / aviso de candidatura",
         "lbl_investment": "Investimento previsto",
         "lbl_objective": "Objetivo principal do investimento",
@@ -149,6 +151,13 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "q_no_client": "Para preencher o questionário RIAT otimizado, aceda primeiro à Área de Cliente e identifique ou registe a empresa.",
         "btn_goto_client": "Ir para a Área de Cliente",
         "ai_reasons_title": "Critérios aplicados pela IA na otimização ({n} de 16 dimensões selecionadas)",
+        "ai_mode_gemini": "Motor ativo: IA Generativa (Gemini API) — perguntas afinadas ao perfil, CAE e projeto",
+        "ai_mode_rules": "Motor ativo: Modo Local (Regras) — configure GEMINI_API_KEY no ficheiro .env para perguntas personalizadas por IA",
+        "ai_generating_q": "A gerar questionário RIAT personalizado com Gemini IA...",
+        "ai_generating_rep": "A analisar respostas e gerar recomendações com Gemini IA...",
+        "lbl_justification": "Evidência ou justificação opcional (ajuda a IA a personalizar o relatório)",
+        "ai_inconsistencies_title": "Alertas de coerência detetados pela IA:",
+        "lbl_ai_engine": "Motor de otimização",
         "scale_1": "Discordo Totalmente / Inexistente",
         "scale_4": "Em Desenvolvimento / Implementação Parcial",
         "scale_7": "Concordo Plenamente / Prática Estabelecida",
@@ -353,7 +362,9 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "lbl_contact_name": "Assessment lead name",
         "lbl_contact_role": "Role in company",
         "lbl_contact_email": "Contact email",
+        "lbl_activity_desc": "Brief description of company activity and products/services (helps AI tailor questions)",
         "lbl_proj_name": "Project Name / Acronym",
+        "lbl_project_desc": "Brief project description (technical innovation, target market, expected impact)",
         "lbl_program": "Funding program / call",
         "lbl_investment": "Planned investment",
         "lbl_objective": "Primary investment objective",
@@ -380,6 +391,13 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "q_no_client": "To complete the AI-optimized RIAT questionnaire, please visit the Client Area first to sign in or register your company.",
         "btn_goto_client": "Go to Client Area",
         "ai_reasons_title": "AI optimization rationale ({n} of 16 dimensions selected)",
+        "ai_mode_gemini": "Active engine: Generative AI (Gemini API) — questions tailored to profile, NACE/CAE, and project",
+        "ai_mode_rules": "Active engine: Local Rules Mode — set GEMINI_API_KEY in .env to enable AI-tailored questions",
+        "ai_generating_q": "Generating tailored RIAT questionnaire with Gemini AI...",
+        "ai_generating_rep": "Analyzing responses and generating recommendations with Gemini AI...",
+        "lbl_justification": "Optional evidence or justification (helps AI personalize the report)",
+        "ai_inconsistencies_title": "Consistency alerts detected by AI:",
+        "lbl_ai_engine": "Optimization engine",
         "scale_1": "Strongly Disagree / Non-existent",
         "scale_4": "In Development / Partial Implementation",
         "scale_7": "Strongly Agree / Established Practice",
@@ -496,7 +514,11 @@ _DEFAULTS = {
     "active_project": None,
     "selected_dimensions": [],
     "ai_reasons": [],
+    "custom_questions": {},
+    "ai_mode": "rules",
+    "ai_error": None,
     "answers": {},
+    "justifications": {},
     "current_report_code": None,
 }
 for _k, _v in _DEFAULTS.items():
@@ -522,7 +544,11 @@ def _logout_client() -> None:
     st.session_state.active_project = None
     st.session_state.selected_dimensions = []
     st.session_state.ai_reasons = []
+    st.session_state.custom_questions = {}
+    st.session_state.ai_mode = "rules"
+    st.session_state.ai_error = None
     st.session_state.answers = {}
+    st.session_state.justifications = {}
     st.session_state.current_report_code = None
     if st.session_state.page in ("questionnaire", "reports"):
         st.session_state.page = "client"
@@ -1609,13 +1635,19 @@ def _render_home_page(logo_light_uri: str, lang: str, t: dict[str, Any]) -> None
 
 
 def _start_riat_for_project(company: dict[str, Any], project_cfg: dict[str, Any], lang: str) -> None:
-    """Executa a otimização IA e navega para o questionário RIAT."""
-    dims, reasons = backend.optimize_dimensions_for_profile(company, project_cfg, lang=lang)
+    """Executa a otimização IA (Gemini API com fallback local) e navega para o questionário RIAT."""
+    t = TRANSLATIONS[lang]
+    with st.spinner(t["ai_generating_q"]):
+        dims, reasons, custom_qs, ai_mode, ai_err = backend.generate_ai_questionnaire(company, project_cfg, lang=lang)
     st.session_state.active_company_id = company["id"]
     st.session_state.active_project = project_cfg
     st.session_state.selected_dimensions = dims
     st.session_state.ai_reasons = reasons
+    st.session_state.custom_questions = custom_qs
+    st.session_state.ai_mode = ai_mode
+    st.session_state.ai_error = ai_err
     st.session_state.answers = {}
+    st.session_state.justifications = {}
     st.session_state.page = "questionnaire"
     st.rerun()
 
@@ -1733,6 +1765,14 @@ def _render_company_fields(
     with r3:
         contact_email = st.text_input(t["lbl_contact_email"], value=init.get("contact_email", ""), key=f"{prefix}_cemail")
 
+    activity_desc = st.text_area(
+        t["lbl_activity_desc"],
+        value=init.get("activity_desc", ""),
+        height=76,
+        max_chars=500,
+        key=f"{prefix}_actdesc",
+    )
+
     return {
         "name": name,
         "nif": init.get("nif", "") if nif_readonly else nif,
@@ -1751,6 +1791,7 @@ def _render_company_fields(
         "contact_name": contact_name,
         "contact_role_idx": contact_role_idx,
         "contact_email": contact_email,
+        "activity_desc": activity_desc,
     }
 
 
@@ -1808,8 +1849,17 @@ def _render_project_fields(prefix: str, lang: str, t: dict[str, Any], company: d
         srl = st.slider(t["srl_label"], 1, 9, 4, help="Societal Readiness Level", key=f"{prefix}_srl")
     _render_maturity_preview(trl, mrl, srl, t)
 
+    project_desc = st.text_area(
+        t["lbl_project_desc"],
+        value="",
+        height=76,
+        max_chars=600,
+        key=f"{prefix}_pdesc",
+    )
+
     return {
         "project_name": project_name,
+        "project_desc": project_desc,
         "program_idx": program_idx,
         "investment_idx": investment_idx,
         "objective_idx": objective_idx,
@@ -1975,9 +2025,28 @@ def _render_questionnaire_page(lang: str, t: dict[str, Any], active_company: dic
         }
 
     project_cfg = st.session_state.active_project
-    dims, reasons = backend.optimize_dimensions_for_profile(active_company, project_cfg, lang=lang)
-    st.session_state.selected_dimensions = dims
-    st.session_state.ai_reasons = reasons
+    if not st.session_state.selected_dimensions:
+        with st.spinner(t["ai_generating_q"]):
+            dims, reasons, custom_qs, ai_mode, ai_err = backend.generate_ai_questionnaire(
+                active_company, project_cfg, lang=lang
+            )
+        st.session_state.selected_dimensions = dims
+        st.session_state.ai_reasons = reasons
+        st.session_state.custom_questions = custom_qs
+        st.session_state.ai_mode = ai_mode
+        st.session_state.ai_error = ai_err
+
+    dims = st.session_state.selected_dimensions
+    reasons = st.session_state.ai_reasons
+    custom_qs = st.session_state.custom_questions or {}
+    ai_mode = st.session_state.ai_mode
+
+    if ai_mode == "gemini":
+        st.success(t["ai_mode_gemini"])
+    else:
+        st.info(t["ai_mode_rules"])
+        if st.session_state.ai_error:
+            st.caption(f"Gemini fallback: {st.session_state.ai_error}")
 
     sector_lbl = backend.SECTORS[lang][active_company["sector_idx"]]
     program_lbl = backend.PROGRAMS[lang][project_cfg["program_idx"]]
@@ -2003,12 +2072,14 @@ def _render_questionnaire_page(lang: str, t: dict[str, Any], active_company: dic
         )
 
         scores: dict[str, int] = {}
+        justifications: dict[str, str] = {}
         total_dims = len(dims)
         for idx, dim in enumerate(dims, start=1):
             data = backend.RIAT_DIMENSIONS[dim]
             dim_label = data["label"][lang]
-            statement = data["statement"][lang]
-            hint = data["hint"][lang]
+            custom_q = custom_qs.get(dim) or {}
+            statement = custom_q.get("statement") or data["statement"][lang]
+            hint = custom_q.get("hint") or data["hint"][lang]
             criterion_sub = t["scored_criterion"].format(idx=idx, total=total_dims)
 
             st.markdown(
@@ -2029,19 +2100,40 @@ def _render_questionnaire_page(lang: str, t: dict[str, Any], active_company: dic
                 help=t["slider_help"],
                 key=f"score_{dim}",
             )
+            justifications[dim] = st.text_input(
+                t["lbl_justification"],
+                value=st.session_state.justifications.get(dim, ""),
+                max_chars=300,
+                key=f"just_{dim}",
+            )
             if idx < total_dims:
                 st.markdown("---")
 
         st.write("")
         if st.form_submit_button(t["btn_submit_riat"], type="primary"):
+            with st.spinner(t["ai_generating_rep"]):
+                ai_report, rep_mode = backend.generate_ai_report_analysis(
+                    active_company,
+                    project_cfg,
+                    custom_qs,
+                    scores,
+                    justifications,
+                    lang=lang,
+                )
+            final_mode = "gemini" if (ai_mode == "gemini" or rep_mode == "gemini") else "rules"
             saved_rep = backend.save_assessment(
                 active_company["id"],
                 project_cfg,
                 dims,
                 scores,
                 reasons,
+                custom_questions=custom_qs,
+                justifications=justifications,
+                ai_report=ai_report,
+                ai_mode=final_mode,
             )
             st.session_state.answers = scores
+            st.session_state.justifications = justifications
             st.session_state.current_report_code = saved_rep["code"]
             st.session_state.page = "reports"
             st.rerun()
@@ -2314,13 +2406,22 @@ def _render_reports_page(
 <dt>{t["lbl_maturity"]}</dt><dd>TRL {report["trl"]} | MRL {report["mrl"]} | SRL {report["srl"]}</dd>
 <dt>{t["lbl_criteria_eval"]}</dt><dd>{criteria_eval}</dd>
 <dt>{t["lbl_total_score"]}</dt><dd>{points_str}</dd>
+<dt>{t["lbl_ai_engine"]}</dt><dd>{"Gemini API" if report.get("ai_mode") == "gemini" else ("Modo Local (Regras)" if lang == "PT" else "Local Rules Mode")}</dd>
 </dl>
 </div>
 """,
                 unsafe_allow_html=True,
             )
 
-        ai_html = _build_ai_summary_html(report, nivel, weakest, lang)
+        ai_report = report.get("ai_report") or {}
+        if ai_report.get("executive_summary"):
+            ai_html = "".join(f"<p>{html.escape(str(p))}</p>" for p in ai_report["executive_summary"])
+            incons = ai_report.get("inconsistencies") or []
+            if incons:
+                inc_items = "".join(f"<li>{html.escape(str(x))}</li>" for x in incons)
+                ai_html += f"<p><strong>{html.escape(t['ai_inconsistencies_title'])}</strong></p><ul>{inc_items}</ul>"
+        else:
+            ai_html = _build_ai_summary_html(report, nivel, weakest, lang)
         st.markdown(
             f"""
 <div class="ai-box">
@@ -2364,11 +2465,36 @@ def _render_reports_page(
         with col_recs:
             with st.container(border=True):
                 st.markdown(f"### {t['recs_heading']}")
-                if weakest:
+                ai_plan = (report.get("ai_report") or {}).get("action_plan") or []
+                if ai_plan:
+                    rec_items = []
+                    for item in ai_plan:
+                        dim = item["dim"]
+                        score = answers.get(dim, "-")
+                        dim_label = backend.RIAT_DIMENSIONS[dim]["label"][lang] if dim in backend.RIAT_DIMENSIONS else dim
+                        prio_cls = "prio-alta" if item.get("priority") == "alta" else "prio-media"
+                        prio_label = t["prio_high"] if item.get("priority") == "alta" else t["prio_mid"]
+                        curr_score_txt = t["current_score_fmt"].format(score=score)
+                        rec_items.append(
+                            f'<li><span class="prio {prio_cls}">{prio_label}</span>'
+                            f'<div><div>{html.escape(str(item.get("action", "")))}</div>'
+                            f'<div class="rec-dim">{html.escape(dim_label)} — {curr_score_txt}</div></div></li>'
+                        )
+                    st.markdown(f'<ul class="rec-list">{"".join(rec_items)}</ul>', unsafe_allow_html=True)
+
+                    for item in ai_plan:
+                        dim = item["dim"]
+                        score = answers.get(dim, "-")
+                        dim_label = backend.RIAT_DIMENSIONS[dim]["label"][lang] if dim in backend.RIAT_DIMENSIONS else dim
+                        with st.expander(t["expander_title_fmt"].format(dim=dim_label, score=score)):
+                            st.write(f"{t['rec_action_label']} {item.get('action', '')}")
+                            if item.get("dossier_tip"):
+                                st.write(item["dossier_tip"])
+                elif weakest:
                     rec_items = []
                     for dim, score in weakest:
                         dim_label = backend.RIAT_DIMENSIONS[dim]["label"][lang]
-                        hint = backend.RIAT_DIMENSIONS[dim]["hint"][lang]
+                        hint = (report.get("custom_questions", {}).get(dim) or {}).get("hint") or backend.RIAT_DIMENSIONS[dim]["hint"][lang]
                         prio_cls = "prio-alta" if score <= 3 else "prio-media"
                         prio_label = t["prio_high"] if score <= 3 else t["prio_mid"]
                         curr_score_txt = t["current_score_fmt"].format(score=score)
@@ -2381,7 +2507,7 @@ def _render_reports_page(
 
                     for dim, score in weakest:
                         dim_label = backend.RIAT_DIMENSIONS[dim]["label"][lang]
-                        hint = backend.RIAT_DIMENSIONS[dim]["hint"][lang]
+                        hint = (report.get("custom_questions", {}).get(dim) or {}).get("hint") or backend.RIAT_DIMENSIONS[dim]["hint"][lang]
                         with st.expander(t["expander_title_fmt"].format(dim=dim_label, score=score)):
                             st.write(f"{t['rec_action_label']} {hint}")
                             st.write(t["rec_dossier_tip"])

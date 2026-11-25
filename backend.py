@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import secrets
 import sqlite3
 import textwrap
@@ -11,7 +12,41 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
-DB_PATH = Path(__file__).resolve().parent / "riatotai.db"
+import requests
+
+BASE_DIR = Path(__file__).resolve().parent
+DB_PATH = BASE_DIR / "riatotai.db"
+ENV_PATH = BASE_DIR / ".env"
+DEFAULT_GEMINI_MODEL = "gemini-3-flash-preview"
+FALLBACK_GEMINI_MODELS = ("gemini-3-flash-preview", "gemini-flash-lite-latest", "gemini-flash-latest")
+
+
+def _read_env_file(env_path: Path = ENV_PATH) -> dict[str, str]:
+    """Lê pares CHAVE=VALOR de um ficheiro .env local sem dependências externas."""
+    values: dict[str, str] = {}
+    if not env_path.exists():
+        return values
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        values[k.strip()] = v.strip().strip('"').strip("'")
+    return values
+
+
+def get_gemini_config() -> tuple[str, str]:
+    """Devolve (api_key, model) a partir do ambiente ou do ficheiro local .env."""
+    env_vals = _read_env_file()
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip() or env_vals.get("GEMINI_API_KEY", "").strip()
+    model = os.environ.get("GEMINI_MODEL", "").strip() or env_vals.get("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL
+    return api_key, model
+
+
+def is_gemini_configured() -> bool:
+    """Indica se existe uma chave GEMINI_API_KEY configurada."""
+    api_key, _ = get_gemini_config()
+    return bool(api_key)
 
 # --- CATÁLOGOS PARTILHADOS (PT / EN) ---
 RIAT_DIMENSIONS: dict[str, dict[str, Any]] = {
@@ -483,7 +518,7 @@ _ASSESSMENT_SELECT_SQL = """
            c.export_idx AS company_export_idx, c.autonomy_idx AS company_autonomy_idx,
            c.region_idx AS company_region_idx, c.prev_funding_idx AS company_prev_funding_idx,
            c.contact_name AS company_contact_name, c.contact_role_idx AS company_contact_role_idx,
-           c.contact_email AS company_contact_email
+           c.contact_email AS company_contact_email, c.activity_desc AS company_activity_desc
     FROM assessments a
     JOIN companies c ON c.id = a.company_id
 """
@@ -507,8 +542,15 @@ def _get_conn(db_path: Path | None = None) -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
+def _ensure_column(conn: sqlite3.Connection, table: str, column: str, ddl_type: str) -> None:
+    """Adiciona uma coluna em falta numa tabela existente (migração não destrutiva)."""
+    existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    if column not in existing:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl_type}")
+
+
 def init_db(db_path: Path | None = None) -> None:
-    """Cria as tabelas SQL necessárias se ainda não existirem."""
+    """Cria as tabelas SQL necessárias e aplica migrações de colunas se necessário."""
     with _get_conn(db_path) as conn:
         conn.execute(
             """
@@ -531,6 +573,7 @@ def init_db(db_path: Path | None = None) -> None:
                 contact_name TEXT NOT NULL DEFAULT '',
                 contact_role_idx INTEGER NOT NULL DEFAULT 0,
                 contact_email TEXT NOT NULL DEFAULT '',
+                activity_desc TEXT NOT NULL DEFAULT '',
                 default_program_idx INTEGER NOT NULL DEFAULT 0,
                 default_investment_idx INTEGER NOT NULL DEFAULT 1,
                 default_objective_idx INTEGER NOT NULL DEFAULT 0,
@@ -547,6 +590,7 @@ def init_db(db_path: Path | None = None) -> None:
                 code TEXT NOT NULL UNIQUE,
                 company_id INTEGER NOT NULL,
                 project_name TEXT NOT NULL,
+                project_desc TEXT NOT NULL DEFAULT '',
                 program_idx INTEGER NOT NULL,
                 investment_idx INTEGER NOT NULL,
                 objective_idx INTEGER NOT NULL,
@@ -557,7 +601,11 @@ def init_db(db_path: Path | None = None) -> None:
                 srl INTEGER NOT NULL,
                 selected_dimensions_json TEXT NOT NULL,
                 ai_reasons_json TEXT NOT NULL DEFAULT '[]',
+                custom_questions_json TEXT NOT NULL DEFAULT '{}',
                 answers_json TEXT NOT NULL,
+                justifications_json TEXT NOT NULL DEFAULT '{}',
+                ai_report_json TEXT NOT NULL DEFAULT '{}',
+                ai_mode TEXT NOT NULL DEFAULT 'rules',
                 total_score INTEGER NOT NULL,
                 max_possible INTEGER NOT NULL,
                 avg_score REAL NOT NULL,
@@ -568,6 +616,12 @@ def init_db(db_path: Path | None = None) -> None:
             )
             """
         )
+        _ensure_column(conn, "companies", "activity_desc", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "assessments", "project_desc", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "assessments", "custom_questions_json", "TEXT NOT NULL DEFAULT '{}'")
+        _ensure_column(conn, "assessments", "justifications_json", "TEXT NOT NULL DEFAULT '{}'")
+        _ensure_column(conn, "assessments", "ai_report_json", "TEXT NOT NULL DEFAULT '{}'")
+        _ensure_column(conn, "assessments", "ai_mode", "TEXT NOT NULL DEFAULT 'rules'")
         conn.commit()
 
 
@@ -614,6 +668,7 @@ def upsert_company(data: dict[str, Any], db_path: Path | None = None) -> dict[st
         "contact_name": str(data.get("contact_name", "")).strip(),
         "contact_role_idx": int(data.get("contact_role_idx", 0)),
         "contact_email": str(data.get("contact_email", "")).strip(),
+        "activity_desc": str(data.get("activity_desc", "")).strip(),
         "default_program_idx": int(data.get("default_program_idx", 0)),
         "default_investment_idx": int(data.get("default_investment_idx", 1)),
         "default_objective_idx": int(data.get("default_objective_idx", 0)),
@@ -688,6 +743,10 @@ def save_assessment(
     selected_dimensions: list[str],
     answers: dict[str, int],
     ai_reasons: list[str] | None = None,
+    custom_questions: dict[str, dict[str, str]] | None = None,
+    justifications: dict[str, str] | None = None,
+    ai_report: dict[str, Any] | None = None,
+    ai_mode: str = "rules",
     db_path: Path | None = None,
 ) -> dict[str, Any]:
     """Grava uma avaliação RIAT completa no histórico SQL e devolve o registo completo."""
@@ -698,16 +757,18 @@ def save_assessment(
         conn.execute(
             """
             INSERT INTO assessments (
-                code, company_id, project_name, program_idx, investment_idx,
+                code, company_id, project_name, project_desc, program_idx, investment_idx,
                 objective_idx, scope_idx, phase, trl, mrl, srl,
-                selected_dimensions_json, ai_reasons_json, answers_json,
+                selected_dimensions_json, ai_reasons_json, custom_questions_json,
+                answers_json, justifications_json, ai_report_json, ai_mode,
                 total_score, max_possible, avg_score, percentage, level_key, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 code,
                 int(company_id),
                 str(project_data.get("project_name", "Projeto RIAT")).strip() or "Projeto RIAT",
+                str(project_data.get("project_desc", "")).strip(),
                 int(project_data.get("program_idx", 0)),
                 int(project_data.get("investment_idx", 1)),
                 int(project_data.get("objective_idx", 0)),
@@ -718,7 +779,11 @@ def save_assessment(
                 int(project_data.get("srl", 4)),
                 json.dumps(list(selected_dimensions)),
                 json.dumps(list(ai_reasons or [])),
+                json.dumps(custom_questions or {}),
                 json.dumps({k: int(v) for k, v in answers.items()}),
+                json.dumps({k: str(v).strip() for k, v in (justifications or {}).items() if str(v).strip()}),
+                json.dumps(ai_report or {}),
+                str(ai_mode or "rules"),
                 total_score,
                 max_possible,
                 avg_score,
@@ -739,7 +804,10 @@ def _hydrate_assessment(row: sqlite3.Row) -> dict[str, Any]:
     d = dict(row)
     d["selected_dimensions"] = json.loads(d.pop("selected_dimensions_json"))
     d["ai_reasons"] = json.loads(d.pop("ai_reasons_json"))
+    d["custom_questions"] = json.loads(d.pop("custom_questions_json", "{}") or "{}")
     d["answers"] = {k: int(v) for k, v in json.loads(d.pop("answers_json")).items()}
+    d["justifications"] = json.loads(d.pop("justifications_json", "{}") or "{}")
+    d["ai_report"] = json.loads(d.pop("ai_report_json", "{}") or "{}")
     return d
 
 
@@ -973,6 +1041,214 @@ def optimize_dimensions_for_profile(
                 break
 
     return ordered, reasons
+
+
+def _default_questions_map(dims: list[str], lang: str) -> dict[str, dict[str, str]]:
+    """Devolve o mapa canónico {dim: {statement, hint}} para o idioma pedido."""
+    return {
+        dim: {
+            "statement": RIAT_DIMENSIONS[dim]["statement"][lang],
+            "hint": RIAT_DIMENSIONS[dim]["hint"][lang],
+        }
+        for dim in dims
+        if dim in RIAT_DIMENSIONS
+    }
+
+
+def _build_profile_context_text(company: dict[str, Any], project: dict[str, Any], lang: str) -> str:
+    """Formata todos os dados da empresa e do projeto num bloco estruturado para o Gemini."""
+    sector = SECTORS[lang][int(company.get("sector_idx", 0))]
+    size = COMPANY_SIZES[lang][int(company.get("size_idx", 0))]
+    higher_ed = HIGHER_ED_RATIOS[lang][int(company.get("higher_ed_idx", 2))]
+    turnover = TURNOVER_RANGES[lang][int(company.get("turnover_idx", 1))]
+    exports = EXPORT_RATIOS[lang][int(company.get("export_idx", 1))]
+    autonomy = AUTONOMY_LEVELS[lang][int(company.get("autonomy_idx", 2))]
+    region = REGIONS[lang][int(company.get("region_idx", 0))]
+    prev_funding = PREV_FUNDING_OPTIONS[lang][int(company.get("prev_funding_idx", 0))]
+    program = PROGRAMS[lang][int(project.get("program_idx", 0))]
+    investment = INVESTMENT_RANGES[lang][int(project.get("investment_idx", 1))]
+    objective = INVESTMENT_OBJECTIVES[lang][int(project.get("objective_idx", 0))]
+    scope = INNOVATION_SCOPES[lang][int(project.get("scope_idx", 1))]
+    phase = PHASE_LABELS[lang][int(project.get("phase", 1))]
+    return (
+        f"- Empresa: {company.get('name', '')} | NIF: {company.get('nif', '')}\n"
+        f"- Setor: {sector} | CAE: {company.get('cae', '') or 'N/D'}\n"
+        f"- Dimensao: {size} | Trabalhadores: {company.get('employees', '')} | Formacao superior: {higher_ed}\n"
+        f"- Volume de negocios: {turnover} | Exportacoes: {exports} | Autonomia financeira: {autonomy}\n"
+        f"- Regiao: {region} | Apoios publicos anteriores: {prev_funding}\n"
+        f"- Descricao da atividade: {company.get('activity_desc', '') or 'N/D'}\n"
+        f"- Projeto: {project.get('project_name', '')}\n"
+        f"- Descricao do projeto: {project.get('project_desc', '') or 'N/D'}\n"
+        f"- Programa de financiamento: {program} | Investimento previsto: {investment}\n"
+        f"- Objetivo: {objective} | Ambito de inovacao: {scope}\n"
+        f"- Fase: {phase} | TRL: {project.get('trl', 4)}/9 | MRL: {project.get('mrl', 3)}/9 | SRL: {project.get('srl', 4)}/9"
+    )
+
+
+def _call_gemini_json(prompt: str, timeout: int = 35) -> dict[str, Any]:
+    """Invoca a API REST do Gemini com fallback automático entre modelos disponíveis."""
+    api_key, model = get_gemini_config()
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY nao configurada.")
+
+    candidate_models = list(dict.fromkeys([model, *FALLBACK_GEMINI_MODELS]))
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "temperature": 0.35,
+        },
+    }
+    headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
+
+    last_err: Exception | None = None
+    for m_name in candidate_models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{m_name}:generateContent"
+        try:
+            resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
+            if resp.status_code in (404, 429, 500, 503):
+                last_err = RuntimeError(f"Modelo {m_name} indisponivel (HTTP {resp.status_code}).")
+                continue
+            resp.raise_for_status()
+            data = resp.json()
+            candidates = data.get("candidates") or []
+            if not candidates:
+                raise ValueError("Resposta Gemini sem candidatos.")
+            parts = candidates[0].get("content", {}).get("parts") or []
+            raw_text = "".join(str(p.get("text", "")) for p in parts if not p.get("thought")).strip()
+            if raw_text.startswith("```"):
+                raw_text = raw_text.strip("`")
+                if raw_text.lower().startswith("json"):
+                    raw_text = raw_text[4:].strip()
+            parsed = json.loads(raw_text)
+            if not isinstance(parsed, dict):
+                raise ValueError("JSON devolvido pelo Gemini nao e um objeto.")
+            return parsed
+        except Exception as exc:
+            last_err = exc
+            continue
+    raise last_err or RuntimeError("Nao foi possivel contactar a Gemini API.")
+
+
+def generate_ai_questionnaire(
+    company: dict[str, Any],
+    project: dict[str, Any],
+    lang: str = "PT",
+) -> tuple[list[str], list[str], dict[str, dict[str, str]], str, str | None]:
+    """Gera um questionário RIAT afinado ao perfil via Gemini API, com fallback local automático."""
+    fallback_dims, fallback_reasons = optimize_dimensions_for_profile(company, project, lang=lang)
+    fallback_questions = _default_questions_map(fallback_dims, lang)
+
+    if not is_gemini_configured():
+        return fallback_dims, fallback_reasons, fallback_questions, "rules", None
+
+    lang_name = "English" if lang == "EN" else "Portugues de Portugal"
+    allowed_dims = ", ".join(RIAT_DIMENSIONS.keys())
+    profile_block = _build_profile_context_text(company, project, lang)
+
+    prompt = (
+        f"You are an expert EU funding evaluator (Horizon Europe, PRR, Portugal 2030) specializing in "
+        f"RIAT (Responsible Innovation Assessment Tool). Write ALL text in {lang_name}. "
+        f"Do NOT use any emojis or icon symbols.\n\n"
+        f"CANDIDATE PROFILE:\n{profile_block}\n\n"
+        f"ALLOWED RIAT DIMENSION KEYS (use exact English keys): {allowed_dims}\n\n"
+        f"TASK:\n"
+        f"1. Select the 6 to 11 most critical dimensions for THIS specific company and project.\n"
+        f"2. Provide 3 to 5 concise rationale bullets explaining how the CAE, sector, company size/employees, "
+        f"turnover/autonomy, funding program, phase, and TRL/MRL/SRL drove the selection.\n"
+        f"3. For EACH selected dimension, write a concrete, tailored 'statement' (question rated 1 to 7) and "
+        f"a practical 'hint' (expected evidence/document for the grant application) explicitly adapted to "
+        f"this company's CAE, size, financial profile, sector, and project description.\n\n"
+        f"Return STRICT JSON with this exact schema:\n"
+        f'{{"selected_dimensions": ["Anticipation", "..."], "reasons": ["..."], '
+        f'"questions": {{"Anticipation": {{"statement": "...", "hint": "..."}}}}}}'
+    )
+
+    try:
+        parsed = _call_gemini_json(prompt, timeout=30)
+        raw_dims = parsed.get("selected_dimensions") or []
+        valid_dims = [d for d in RIAT_DIMENSIONS if d in raw_dims]
+        if len(valid_dims) < 6:
+            valid_dims = fallback_dims
+
+        raw_reasons = [str(r).strip() for r in (parsed.get("reasons") or []) if str(r).strip()]
+        reasons = raw_reasons[:6] if raw_reasons else fallback_reasons
+
+        raw_qs = parsed.get("questions") if isinstance(parsed.get("questions"), dict) else {}
+        custom_questions: dict[str, dict[str, str]] = {}
+        for dim in valid_dims:
+            q_obj = raw_qs.get(dim) if isinstance(raw_qs.get(dim), dict) else {}
+            stmt = str(q_obj.get("statement", "")).strip() or RIAT_DIMENSIONS[dim]["statement"][lang]
+            hint = str(q_obj.get("hint", "")).strip() or RIAT_DIMENSIONS[dim]["hint"][lang]
+            custom_questions[dim] = {"statement": stmt, "hint": hint}
+
+        return valid_dims, reasons, custom_questions, "gemini", None
+    except Exception as exc:
+        return fallback_dims, fallback_reasons, fallback_questions, "rules", str(exc)
+
+
+def generate_ai_report_analysis(
+    company: dict[str, Any],
+    project: dict[str, Any],
+    custom_questions: dict[str, dict[str, str]],
+    answers: dict[str, int],
+    justifications: dict[str, str],
+    lang: str = "PT",
+) -> tuple[dict[str, Any], str]:
+    """Gera síntese executiva, deteção de incoerências e plano de ação personalizado via Gemini."""
+    if not is_gemini_configured():
+        return {}, "rules"
+
+    lang_name = "English" if lang == "EN" else "Portugues de Portugal"
+    profile_block = _build_profile_context_text(company, project, lang)
+    ans_lines = []
+    for dim, score in answers.items():
+        q_txt = (custom_questions.get(dim) or {}).get("statement") or RIAT_DIMENSIONS[dim]["statement"][lang]
+        just = justifications.get(dim, "").strip()
+        extra = f" | Justificacao: {just}" if just else ""
+        ans_lines.append(f"- {dim}: {score}/7 | Pergunta: {q_txt}{extra}")
+
+    prompt = (
+        f"You are a senior EU funding consultant reviewing a RIAT audit. Write ALL text in {lang_name}. "
+        f"Do NOT use any emojis or icon symbols.\n\n"
+        f"CANDIDATE PROFILE:\n{profile_block}\n\n"
+        f"AUDIT ANSWERS (1=lowest, 7=highest):\n" + "\n".join(ans_lines) + "\n\n"
+        f"TASK:\n"
+        f"1. Write 'executive_summary': a list of 2 to 3 concise paragraphs tailored to this company, CAE, funding program, and scores.\n"
+        f"2. Write 'inconsistencies': a list of 0 to 3 concrete inconsistencies between profile/TRL/MRL/SRL/autonomy and scores (empty list if none).\n"
+        f"3. Write 'action_plan': up to 3 prioritized recommendations for the weakest dimensions (< 5/7, or general improvement if all >= 5), "
+        f"each with 'dim' (exact canonical English dimension key), 'priority' ('alta' or 'media'), 'action' (concrete step), and 'dossier_tip' (what to include in the grant proposal).\n\n"
+        f"Return STRICT JSON:\n"
+        f'{{"executive_summary": ["..."], "inconsistencies": ["..."], '
+        f'"action_plan": [{{"dim": "Governance", "priority": "alta", "action": "...", "dossier_tip": "..."}}]}}'
+    )
+
+    try:
+        parsed = _call_gemini_json(prompt, timeout=30)
+        summary = [str(p).strip() for p in (parsed.get("executive_summary") or []) if str(p).strip()]
+        inconsistencies = [str(x).strip() for x in (parsed.get("inconsistencies") or []) if str(x).strip()]
+        plan_items = []
+        for item in parsed.get("action_plan") or []:
+            if not isinstance(item, dict):
+                continue
+            dim = str(item.get("dim", "")).strip()
+            if dim not in RIAT_DIMENSIONS:
+                continue
+            prio = str(item.get("priority", "media")).strip().lower()
+            prio = "alta" if prio in ("alta", "high") else "media"
+            action = str(item.get("action", "")).strip()
+            tip = str(item.get("dossier_tip", "")).strip()
+            if action:
+                plan_items.append({"dim": dim, "priority": prio, "action": action, "dossier_tip": tip})
+        if not summary:
+            return {}, "rules"
+        return {
+            "executive_summary": summary[:4],
+            "inconsistencies": inconsistencies[:4],
+            "action_plan": plan_items[:4],
+        }, "gemini"
+    except Exception:
+        return {}, "rules"
 
 
 # --- GERADOR DE RELATÓRIO PDF VETORIAL NATIVO ---
@@ -1209,7 +1485,19 @@ def generate_report_pdf(report: dict[str, Any], lang: str = "PT") -> bytes:
 
     pdf.y -= 10
 
-    # Recomendações prioritárias
+    # Recomendações prioritárias (usa plano personalizado do Gemini se existir)
+    ai_report = report.get("ai_report") or {}
+    ai_summary_paras = ai_report.get("executive_summary") or []
+    if ai_summary_paras:
+        sec_ai = "2.1. RIATOTAI AI Synthesis" if is_en else "2.1. Síntese IA RIATOTAI"
+        pdf.ensure_space(34)
+        pdf.text(pdf.MARGIN, pdf.y, sec_ai, size=11.5, bold=True, rgb=navy)
+        pdf.y -= 15
+        for para in ai_summary_paras:
+            pdf.wrapped_text(pdf.MARGIN, str(para), width_chars=90, size=9.0, leading=12.0, rgb=ink)
+            pdf.y -= 4
+        pdf.y -= 4
+
     sorted_dims = sorted(report["answers"].items(), key=lambda x: x[1])
     weakest = [d for d in sorted_dims if d[1] < 5][:3]
     sec_recs = "3. Priority Recommendations" if is_en else "3. Recomendações Prioritárias"
@@ -1217,10 +1505,24 @@ def generate_report_pdf(report: dict[str, Any], lang: str = "PT") -> bytes:
     pdf.text(pdf.MARGIN, pdf.y, sec_recs, size=12, bold=True, rgb=navy)
     pdf.y -= 16
 
-    if weakest:
+    ai_plan = ai_report.get("action_plan") or []
+    if ai_plan:
+        for item in ai_plan:
+            dim = item["dim"]
+            score = report["answers"].get(dim, "-")
+            dim_lbl = RIAT_DIMENSIONS[dim]["label"][lang_key] if dim in RIAT_DIMENSIONS else dim
+            prio_txt = ("HIGH" if item.get("priority") == "alta" else "MEDIUM") if is_en else ("ALTA" if item.get("priority") == "alta" else "MÉDIA")
+            pdf.ensure_space(36)
+            pdf.text(pdf.MARGIN, pdf.y, f"[{prio_txt}] {dim_lbl} ({score}/7)", size=9.8, bold=True, rgb=primary)
+            pdf.y -= 13
+            pdf.wrapped_text(pdf.MARGIN + 10, str(item.get("action", "")), width_chars=86, size=9.0, leading=12.0, rgb=ink)
+            if item.get("dossier_tip"):
+                pdf.wrapped_text(pdf.MARGIN + 10, str(item["dossier_tip"]), width_chars=86, size=8.6, leading=11.5, rgb=muted)
+            pdf.y -= 4
+    elif weakest:
         for dim, score in weakest:
             dim_lbl = RIAT_DIMENSIONS[dim]["label"][lang_key]
-            hint = RIAT_DIMENSIONS[dim]["hint"][lang_key]
+            hint = (report.get("custom_questions", {}).get(dim) or {}).get("hint") or RIAT_DIMENSIONS[dim]["hint"][lang_key]
             prio_txt = ("HIGH" if score <= 3 else "MEDIUM") if is_en else ("ALTA" if score <= 3 else "MÉDIA")
             pdf.ensure_space(32)
             pdf.text(pdf.MARGIN, pdf.y, f"[{prio_txt}] {dim_lbl} ({score}/7)", size=9.8, bold=True, rgb=primary)
