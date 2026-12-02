@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import math
 import os
 import secrets
 import sqlite3
@@ -419,6 +420,28 @@ def _call_gemini_multimodal_json(parts: list[dict[str, Any]], timeout: int = 60)
     raise last_err or RuntimeError("Nao foi possivel contactar a Gemini API.")
 
 
+def _looks_like_proposal_text(proposal_text: str) -> bool:
+    """Heurística local rápida para verificar se um texto parece ser uma candidatura/proposta de projeto."""
+    cleaned = proposal_text.strip()
+    if not cleaned:
+        return False
+    if cleaned.startswith("[PDF:"):
+        return True
+    if len(cleaned) < 80:
+        return False
+    low = cleaned.lower()
+    proposal_signals = (
+        "candidatura", "proposta", "projeto", "projecto", "objetivo", "objectivo",
+        "orcamento", "orçamento", "investimento", "cronograma", "plano de trabalho",
+        "entidade", "consorcio", "consórcio", "financiamento", "inovacao", "inovação",
+        "trl", "entregave", "entregáve", "beneficiario", "beneficiário", "promotor",
+        "proposal", "project", "applicant", "budget", "milestone", "deliverable",
+        "work package", "funding", "consortium", "objectives", "methodology",
+    )
+    hits = sum(1 for kw in proposal_signals if kw in low)
+    return hits >= 2
+
+
 def _fallback_analysis(
     call_text: str,
     proposal_text: str,
@@ -427,6 +450,30 @@ def _fallback_analysis(
 ) -> dict[str, Any]:
     """Análise heurística local de recurso caso a Gemini API esteja indisponível."""
     is_en = lang == "EN"
+    if not _looks_like_proposal_text(proposal_text):
+        return {
+            "validation_failed": True,
+            "document_validation": {
+                "is_valid_proposal": False,
+                "detected_proposal_type": "Unrelated or insufficient text document" if is_en else "Documento de texto não identificável como candidatura",
+                "proposal_rejection_reason": (
+                    "The submitted text does not appear to be a grant proposal or project application (missing project objectives, work plan, budget, or applicant context)."
+                    if is_en
+                    else "O texto submetido não parece corresponder a uma candidatura ou proposta de projeto (faltam objetivos de projeto, plano de trabalhos, orçamento ou enquadramento da entidade promotora)."
+                ),
+                "is_valid_call": True,
+                "detected_call_type": "",
+                "call_rejection_reason": "",
+            },
+            "overall_score": 0.0,
+            "criteria_evaluation": [],
+            "eligibility_checks": [],
+            "riat_dimensions": [],
+            "recommendations": [],
+            "strengths": [],
+            "risks": [],
+        }
+
     prop_low = proposal_text.lower()
     call_low = call_text.lower()
 
@@ -646,19 +693,31 @@ def analyze_proposal_against_call(
     )
 
     riat_keys_str = ", ".join(RIAT_DIMENSIONS.keys())
+    validation_block = (
+        "STEP 0 — MANDATORY DOCUMENT VALIDATION (DO THIS FIRST BEFORE ANY SCORING):\n"
+        "Verify whether the uploaded Proposal document is genuinely a grant/funding proposal, R&I project application, business investment plan, or project draft submitted by an organization (containing project objectives, scope, activities/methodology, expected results, or budget/work plan).\n"
+        "- REJECT (`is_valid_proposal: false`) if the document is NOT a proposal — for example: a cybersecurity guide, user manual, brochure, invoice, CV, general policy/best-practices document, academic paper without a project application, blank template, or unrelated file.\n"
+        + (
+            "- Also verify whether Document 1 is genuinely a Funding Call / Tender Notice / Program Regulation (`is_valid_call`). Set `is_valid_call: false` if it is clearly an unrelated document or if the user accidentally swapped documents.\n"
+            if has_call
+            else "- Because no Funding Call was uploaded, set `is_valid_call: true`, `detected_call_type: \"\"`, `call_rejection_reason: \"\"`.\n"
+        )
+        + "- If `is_valid_proposal` is `false` (or `is_valid_call` is `false`), STOP evaluation: set `overall_score` to 0 and return empty lists `[]` for `eligibility_checks`, `criteria_evaluation`, `riat_dimensions`, `strengths`, `risks`, and `recommendations`, explaining clearly what document was detected and why it was rejected.\n\n"
+    )
     if has_call:
         docs_desc = (
             "You will receive:\n"
             "1. DOCUMENT 1: The Funding Call / Tender Notice (Edital / Aviso do Concurso).\n"
             "2. DOCUMENT 2: The Candidate's Proposal / Application (Candidatura).\n"
             "3. DOCUMENT 3 (optional): The INESC TEC RIAT maturity assessment output.\n\n"
-            "TASK:\n"
+            + validation_block
+            + "TASK (ONLY IF DOCUMENT VALIDATION PASSES):\n"
             "First, inspect Document 1 carefully to check whether it explicitly specifies official merit/evaluation criteria.\n"
             "A) Official Funding Call Evaluation:\n"
             "   - If Document 1 EXPLICITLY defines official merit/evaluation criteria, evaluate the Proposal against EVERY one of those criteria in `criteria_evaluation`.\n"
             "   - If Document 1 does NOT specify explicit evaluation criteria, you MUST return `criteria_evaluation` as an empty list `[]` (DO NOT invent generic criteria!).\n"
             "   - Populate `eligibility_checks` ONLY with explicit mandatory eligibility requirements found in Document 1 (or `[]` if none are stated).\n"
-            "B) 16 RIAT Dimensions Evaluation (ALWAYS REQUIRED):\n"
+            "B) 16 RIAT Dimensions Evaluation (ALWAYS REQUIRED WHEN VALID):\n"
             f"   - Score the Proposal across ALL 16 Responsible Innovation (RIAT) dimensions ({riat_keys_str}), identifying explicit evidence and concrete gaps for each.\n"
             "   - If `criteria_evaluation` is empty (because Document 1 does not specify evaluation criteria), base `overall_score` and `recommendations` exclusively on the 16 RIAT dimensions.\n"
             "Do NOT include UN SDGs. Cite specific gaps or sections and give actionable improvement recommendations to maximize approval chances.\n\n"
@@ -668,7 +727,8 @@ def analyze_proposal_against_call(
             "You will receive:\n"
             "1. DOCUMENT 1: The Candidate's Proposal / Application (Candidatura). (NO Funding Call / Tender Notice was provided.)\n"
             "2. DOCUMENT 2 (optional): The INESC TEC RIAT maturity assessment output.\n\n"
-            "TASK:\n"
+            + validation_block
+            + "TASK (ONLY IF DOCUMENT VALIDATION PASSES):\n"
             "Because NO Funding Call / Tender Notice was uploaded, evaluate the Proposal EXCLUSIVELY using the 16 RIAT Dimensions:\n"
             f"- Score the Proposal across ALL 16 Responsible Innovation (RIAT) dimensions ({riat_keys_str}), identifying explicit evidence and concrete gaps for each.\n"
             "- You MUST return `criteria_evaluation` as an empty list `[]` and `eligibility_checks` as an empty list `[]` (DO NOT invent call criteria).\n"
@@ -683,6 +743,14 @@ def analyze_proposal_against_call(
         f"{docs_desc}"
         f"Return STRICT JSON with this exact schema:\n"
         "{\n"
+        '  "document_validation": {\n'
+        '    "is_valid_proposal": true | false,\n'
+        '    "detected_proposal_type": "Short description of what the uploaded proposal document actually is",\n'
+        '    "proposal_rejection_reason": "Clear explanation if is_valid_proposal is false, otherwise empty string",\n'
+        '    "is_valid_call": true | false,\n'
+        '    "detected_call_type": "Short description of the funding call document, or empty string if none uploaded",\n'
+        '    "call_rejection_reason": "Clear explanation if a call was uploaded and is_valid_call is false, otherwise empty string"\n'
+        "  },\n"
         '  "call_summary": {\n'
         '    "call_name": "Official name/code of the call extracted from Document 1, or N/D if no call was provided",\n'
         '    "funding_entity": "Funding authority / program, or N/D",\n'
@@ -725,7 +793,34 @@ def analyze_proposal_against_call(
 
     try:
         parsed = _call_gemini_multimodal_json(parts, timeout=85)
+        doc_val = parsed.get("document_validation")
+        if not isinstance(doc_val, dict):
+            doc_val = {}
+        is_valid_prop = bool(doc_val.get("is_valid_proposal", True))
+        is_valid_call = bool(doc_val.get("is_valid_call", True)) if has_call else True
+        if not is_valid_prop or not is_valid_call:
+            return {
+                "validation_failed": True,
+                "document_validation": {
+                    "is_valid_proposal": is_valid_prop,
+                    "detected_proposal_type": str(doc_val.get("detected_proposal_type", "")).strip(),
+                    "proposal_rejection_reason": str(doc_val.get("proposal_rejection_reason", "")).strip(),
+                    "is_valid_call": is_valid_call,
+                    "detected_call_type": str(doc_val.get("detected_call_type", "")).strip(),
+                    "call_rejection_reason": str(doc_val.get("call_rejection_reason", "")).strip(),
+                },
+                "overall_score": 0.0,
+                "criteria_evaluation": [],
+                "eligibility_checks": [],
+                "riat_dimensions": [],
+                "recommendations": [],
+                "strengths": [],
+                "risks": [],
+            }, "gemini", None
+
         overall = float(parsed.get("overall_score", 50.0))
+        parsed["validation_failed"] = False
+        parsed["document_validation"] = doc_val
         parsed["overall_score"] = round(max(0.0, min(100.0, overall)), 1)
         parsed.setdefault("call_summary", {})
         parsed.setdefault("approval_outlook", "")
@@ -817,24 +912,46 @@ def _pdf_escape(text: str) -> bytes:
 class _PDFCanvas:
     PAGE_W = 595.28
     PAGE_H = 841.89
-    MARGIN = 44.0
+    MARGIN = 40.0
 
-    def __init__(self) -> None:
+    def __init__(self, running_header: str = "") -> None:
         self.pages: list[bytearray] = []
+        self.running_header = running_header
         self.y = self.PAGE_H - self.MARGIN
-        self.new_page()
+        self.new_page(is_first=True)
 
-    def new_page(self) -> None:
+    def new_page(self, is_first: bool = False) -> None:
         self.pages.append(bytearray())
-        self.y = self.PAGE_H - self.MARGIN
+        if is_first:
+            self.y = self.PAGE_H - self.MARGIN
+        else:
+            # Mini cabeçalho consistente nas páginas seguintes
+            self.rect(0, self.PAGE_H - 28, self.PAGE_W, 28, fill_rgb=(0.000, 0.176, 0.275))
+            self.rect(0, self.PAGE_H - 30.5, self.PAGE_W, 2.5, fill_rgb=(0.000, 0.545, 0.745))
+            self.text(self.MARGIN, self.PAGE_H - 18, "RIATOTAI", size=9.5, bold=True, rgb=(1.0, 1.0, 1.0))
+            if self.running_header:
+                self.text_right(
+                    self.PAGE_W - self.MARGIN,
+                    self.PAGE_H - 18,
+                    self.running_header,
+                    size=8.0,
+                    bold=False,
+                    rgb=(0.68, 0.87, 0.95),
+                )
+            self.y = self.PAGE_H - 48.0
 
     @property
     def _buf(self) -> bytearray:
         return self.pages[-1]
 
     def ensure_space(self, needed: float) -> None:
-        if self.y - needed < self.MARGIN + 24:
+        if self.y - needed < self.MARGIN + 22:
             self.new_page()
+
+    @staticmethod
+    def _approx_width(content: str, size: float, bold: bool = False) -> float:
+        factor = 0.555 if bold else 0.515
+        return len(content) * size * factor
 
     def rect(
         self,
@@ -855,6 +972,194 @@ class _PDFCanvas:
         ops.append(f"{x:.2f} {y:.2f} {w:.2f} {h:.2f} re {op}\n")
         self._buf.extend(" ".join(ops).encode("ascii"))
 
+    def rounded_rect(
+        self,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        r: float = 6.0,
+        fill_rgb: tuple[float, float, float] | None = None,
+        stroke_rgb: tuple[float, float, float] | None = None,
+        line_w: float = 0.8,
+    ) -> None:
+        r = max(0.0, min(r, w / 2.0, h / 2.0))
+        if r < 0.5:
+            self.rect(x, y, w, h, fill_rgb=fill_rgb, stroke_rgb=stroke_rgb, line_w=line_w)
+            return
+        k = r * 0.55228475
+        ops = ["q"]
+        if fill_rgb is not None:
+            ops.append(f"{fill_rgb[0]:.3f} {fill_rgb[1]:.3f} {fill_rgb[2]:.3f} rg")
+        if stroke_rgb is not None:
+            ops.append(f"{line_w:.2f} w {stroke_rgb[0]:.3f} {stroke_rgb[1]:.3f} {stroke_rgb[2]:.3f} RG")
+        x0, y0, x1, y1 = x, y, x + w, y + h
+        path = (
+            f"{x0 + r:.2f} {y0:.2f} m "
+            f"{x1 - r:.2f} {y0:.2f} l "
+            f"{x1 - r + k:.2f} {y0:.2f} {x1:.2f} {y0 + r - k:.2f} {x1:.2f} {y0 + r:.2f} c "
+            f"{x1:.2f} {y1 - r:.2f} l "
+            f"{x1:.2f} {y1 - r + k:.2f} {x1 - r + k:.2f} {y1:.2f} {x1 - r:.2f} {y1:.2f} c "
+            f"{x0 + r:.2f} {y1:.2f} l "
+            f"{x0 + r - k:.2f} {y1:.2f} {x0:.2f} {y1 - r + k:.2f} {x0:.2f} {y1 - r:.2f} c "
+            f"{x0:.2f} {y0 + r:.2f} l "
+            f"{x0:.2f} {y0 + r - k:.2f} {x0 + r - k:.2f} {y0:.2f} {x0 + r:.2f} {y0:.2f} c h"
+        )
+        op = "B" if (fill_rgb and stroke_rgb) else ("f" if fill_rgb else "S")
+        ops.append(f"{path} {op} Q\n")
+        self._buf.extend(" ".join(ops).encode("ascii"))
+
+    def line(
+        self,
+        x1: float,
+        y1: float,
+        x2: float,
+        y2: float,
+        stroke_rgb: tuple[float, float, float] = (0.85, 0.88, 0.90),
+        line_w: float = 0.7,
+        dashed: bool = False,
+    ) -> None:
+        dash_cmd = "[3 2] 0 d " if dashed else ""
+        cmd = (
+            f"q {dash_cmd}{line_w:.2f} w {stroke_rgb[0]:.3f} {stroke_rgb[1]:.3f} {stroke_rgb[2]:.3f} RG "
+            f"{x1:.2f} {y1:.2f} m {x2:.2f} {y2:.2f} l S Q\n"
+        )
+        self._buf.extend(cmd.encode("ascii"))
+
+    def circle(
+        self,
+        cx: float,
+        cy: float,
+        r: float,
+        fill_rgb: tuple[float, float, float] | None = None,
+        stroke_rgb: tuple[float, float, float] | None = None,
+        line_w: float = 0.8,
+    ) -> None:
+        k = r * 0.55228475
+        ops = ["q"]
+        if fill_rgb is not None:
+            ops.append(f"{fill_rgb[0]:.3f} {fill_rgb[1]:.3f} {fill_rgb[2]:.3f} rg")
+        if stroke_rgb is not None:
+            ops.append(f"{line_w:.2f} w {stroke_rgb[0]:.3f} {stroke_rgb[1]:.3f} {stroke_rgb[2]:.3f} RG")
+        path = (
+            f"{cx + r:.2f} {cy:.2f} m "
+            f"{cx + r:.2f} {cy + k:.2f} {cx + k:.2f} {cy + r:.2f} {cx:.2f} {cy + r:.2f} c "
+            f"{cx - k:.2f} {cy + r:.2f} {cx - r:.2f} {cy + k:.2f} {cx - r:.2f} {cy:.2f} c "
+            f"{cx - r:.2f} {cy - k:.2f} {cx - k:.2f} {cy - r:.2f} {cx:.2f} {cy - r:.2f} c "
+            f"{cx + k:.2f} {cy - r:.2f} {cx + r:.2f} {cy - k:.2f} {cx + r:.2f} {cy:.2f} c h"
+        )
+        op = "B" if (fill_rgb and stroke_rgb) else ("f" if fill_rgb else "S")
+        ops.append(f"{path} {op} Q\n")
+        self._buf.extend(" ".join(ops).encode("ascii"))
+
+    def polygon(
+        self,
+        points: list[tuple[float, float]],
+        fill_rgb: tuple[float, float, float] | None = None,
+        stroke_rgb: tuple[float, float, float] | None = None,
+        line_w: float = 1.0,
+        dashed: bool = False,
+    ) -> None:
+        if len(points) < 3:
+            return
+        ops = ["q"]
+        if dashed:
+            ops.append("[3 2] 0 d")
+        if fill_rgb is not None:
+            ops.append(f"{fill_rgb[0]:.3f} {fill_rgb[1]:.3f} {fill_rgb[2]:.3f} rg")
+        if stroke_rgb is not None:
+            ops.append(f"{line_w:.2f} w {stroke_rgb[0]:.3f} {stroke_rgb[1]:.3f} {stroke_rgb[2]:.3f} RG")
+        seg = [f"{points[0][0]:.2f} {points[0][1]:.2f} m"]
+        for px, py in points[1:]:
+            seg.append(f"{px:.2f} {py:.2f} l")
+        seg.append("h")
+        op = "B" if (fill_rgb and stroke_rgb) else ("f" if fill_rgb else "S")
+        ops.append(" ".join(seg) + f" {op} Q\n")
+        self._buf.extend(" ".join(ops).encode("ascii"))
+
+    def arc_ring(
+        self,
+        cx: float,
+        cy: float,
+        r: float,
+        pct: float,
+        stroke_w: float,
+        fg_rgb: tuple[float, float, float],
+        bg_rgb: tuple[float, float, float] = (0.90, 0.92, 0.94),
+    ) -> None:
+        """Desenha o anel circular de pontuação (igual ao score ring do site)."""
+        self.circle(cx, cy, r, stroke_rgb=bg_rgb, line_w=stroke_w)
+        clamped = max(0.0, min(100.0, pct))
+        if clamped <= 0.5:
+            return
+        steps = max(8, int(round(72 * (clamped / 100.0))))
+        sweep = 2.0 * math.pi * (clamped / 100.0)
+        start_a = math.pi / 2.0
+        pts = []
+        for i in range(steps + 1):
+            a = start_a - sweep * (i / steps)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+        seg = [f"{pts[0][0]:.2f} {pts[0][1]:.2f} m"] + [f"{px:.2f} {py:.2f} l" for px, py in pts[1:]]
+        cmd = (
+            f"q 1 J 1 j {stroke_w:.2f} w {fg_rgb[0]:.3f} {fg_rgb[1]:.3f} {fg_rgb[2]:.3f} RG "
+            + " ".join(seg)
+            + " S Q\n"
+        )
+        self._buf.extend(cmd.encode("ascii"))
+
+    def draw_radar_16(
+        self,
+        cx: float,
+        cy: float,
+        radius: float,
+        codes: list[str],
+        scores: list[float],
+        benchmark: float = 75.0,
+    ) -> None:
+        """Desenha o gráfico radar vetorial de 16 eixos diretamente no PDF."""
+        n = len(codes)
+        if n < 3:
+            return
+        # Grelha concêntrica (25%, 50%, 75%, 100%)
+        for pct in (25, 50, 75, 100):
+            rr = radius * (pct / 100.0)
+            ring_pts = []
+            for i in range(n):
+                ang = math.pi / 2.0 - (2.0 * math.pi * i / n)
+                ring_pts.append((cx + rr * math.cos(ang), cy + rr * math.sin(ang)))
+            if pct == 100:
+                self.polygon(ring_pts, fill_rgb=(0.973, 0.984, 0.992), stroke_rgb=(0.82, 0.86, 0.90), line_w=0.6)
+            else:
+                self.polygon(ring_pts, stroke_rgb=(0.86, 0.89, 0.92), line_w=0.45)
+
+        # Raios e etiquetas D01-D16
+        for i, code in enumerate(codes):
+            ang = math.pi / 2.0 - (2.0 * math.pi * i / n)
+            ex = cx + radius * math.cos(ang)
+            ey = cy + radius * math.sin(ang)
+            self.line(cx, cy, ex, ey, stroke_rgb=(0.86, 0.89, 0.92), line_w=0.45)
+            lx = cx + (radius + 13.0) * math.cos(ang)
+            ly = cy + (radius + 11.0) * math.sin(ang) - 2.5
+            self.text_centered(lx, ly, code, size=7.0, bold=True, rgb=(0.22, 0.30, 0.38))
+
+        # Polígono de referência 75% (tracejado âmbar)
+        bm_pts = []
+        bm_r = radius * (benchmark / 100.0)
+        for i in range(n):
+            ang = math.pi / 2.0 - (2.0 * math.pi * i / n)
+            bm_pts.append((cx + bm_r * math.cos(ang), cy + bm_r * math.sin(ang)))
+        self.polygon(bm_pts, stroke_rgb=(0.88, 0.64, 0.02), line_w=0.9, dashed=True)
+
+        # Polígono da candidatura (azul claro preenchido + contorno #008bbe)
+        data_pts = []
+        for i, sc in enumerate(scores):
+            rr = radius * (max(0.0, min(100.0, sc)) / 100.0)
+            ang = math.pi / 2.0 - (2.0 * math.pi * i / n)
+            data_pts.append((cx + rr * math.cos(ang), cy + rr * math.sin(ang)))
+        self.polygon(data_pts, fill_rgb=(0.81, 0.93, 0.98), stroke_rgb=(0.000, 0.545, 0.745), line_w=1.5)
+        for px, py in data_pts:
+            self.circle(px, py, 2.2, fill_rgb=(0.000, 0.545, 0.745))
+
     def text(
         self,
         x: float,
@@ -870,6 +1175,44 @@ class _PDFCanvas:
         )
         self._buf.extend(_pdf_escape(content))
         self._buf.extend(b") Tj ET\n")
+
+    def text_centered(
+        self,
+        cx: float,
+        y: float,
+        content: str,
+        size: float = 10.0,
+        bold: bool = False,
+        rgb: tuple[float, float, float] = (0.05, 0.08, 0.11),
+    ) -> None:
+        w = self._approx_width(content, size, bold)
+        self.text(cx - w / 2.0, y, content, size=size, bold=bold, rgb=rgb)
+
+    def text_right(
+        self,
+        rx: float,
+        y: float,
+        content: str,
+        size: float = 10.0,
+        bold: bool = False,
+        rgb: tuple[float, float, float] = (0.05, 0.08, 0.11),
+    ) -> None:
+        w = self._approx_width(content, size, bold)
+        self.text(rx - w, y, content, size=size, bold=bold, rgb=rgb)
+
+    def section_heading(self, title: str, badge: str | None = None) -> None:
+        self.ensure_space(36)
+        w_usable = self.PAGE_W - 2 * self.MARGIN
+        self.text(self.MARGIN, self.y, title, size=12.0, bold=True, rgb=(0.000, 0.176, 0.275))
+        if badge:
+            bw = max(78.0, self._approx_width(badge, 8.2, bold=True) + 18.0)
+            bx = self.PAGE_W - self.MARGIN - bw
+            self.rounded_rect(bx, self.y - 3.5, bw, 16.0, r=8.0, fill_rgb=(0.902, 0.961, 0.984), stroke_rgb=(0.000, 0.545, 0.745), line_w=0.6)
+            self.text_centered(bx + bw / 2.0, self.y + 1.5, badge, size=8.2, bold=True, rgb=(0.000, 0.408, 0.580))
+        self.y -= 6.5
+        self.line(self.MARGIN, self.y, self.MARGIN + 42.0, self.y, stroke_rgb=(0.000, 0.545, 0.745), line_w=2.0)
+        self.line(self.MARGIN + 42.0, self.y, self.MARGIN + w_usable, self.y, stroke_rgb=(0.87, 0.90, 0.92), line_w=0.6)
+        self.y -= 13.5
 
     def wrapped_text(
         self,
@@ -890,13 +1233,15 @@ class _PDFCanvas:
         total_pages = len(self.pages)
         for idx, buf in enumerate(self.pages, start=1):
             buf.extend(
-                f"0.6 w 0.87 0.89 0.90 RG {self.MARGIN:.2f} 34.00 m {self.PAGE_W - self.MARGIN:.2f} 34.00 l S\n".encode("ascii")
+                f"0.6 w 0.87 0.89 0.90 RG {self.MARGIN:.2f} 32.00 m {self.PAGE_W - self.MARGIN:.2f} 32.00 l S\n".encode("ascii")
             )
-            buf.extend(b"BT /F1 8.0 Tf 0.42 0.46 0.49 rg 1 0 0 1 44.00 22.00 Tm (")
+            buf.extend(f"BT /F1 7.8 Tf 0.42 0.46 0.49 rg 1 0 0 1 {self.MARGIN:.2f} 20.00 Tm (".encode("ascii"))
             buf.extend(_pdf_escape(footer_label))
             buf.extend(b") Tj ET\n")
-            buf.extend(f"BT /F1 8.0 Tf 0.42 0.46 0.49 rg 1 0 0 1 {self.PAGE_W - 88:.2f} 22.00 Tm (".encode("ascii"))
-            buf.extend(_pdf_escape(f"{idx} / {total_pages}"))
+            pg_txt = f"{idx} / {total_pages}"
+            pg_x = self.PAGE_W - self.MARGIN - self._approx_width(pg_txt, 7.8, bold=True)
+            buf.extend(f"BT /F2 7.8 Tf 0.00 0.41 0.58 rg 1 0 0 1 {pg_x:.2f} 20.00 Tm (".encode("ascii"))
+            buf.extend(_pdf_escape(pg_txt))
             buf.extend(b") Tj ET\n")
 
         objects: list[bytes] = []
@@ -945,23 +1290,37 @@ class _PDFCanvas:
 
 
 def generate_analysis_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
-    """Gera o relatório executivo em PDF A4 para uma análise de Edital + Candidatura."""
+    """Gera o relatório executivo em PDF A4 vetorial com design alinhado com a interface web RIATOTAI."""
     is_en = lang == "EN"
     res = analysis["result"]
-    pdf = _PDFCanvas()
+    date_str = str(analysis["created_at"])[:10]
+    run_hdr = (
+        f"Code: {analysis['code']} | {analysis['company_name']} | {date_str}"
+        if is_en
+        else f"Código: {analysis['code']} | {analysis['company_name']} | {date_str}"
+    )
+    pdf = _PDFCanvas(running_header=run_hdr)
     w_usable = pdf.PAGE_W - 2 * pdf.MARGIN
 
     navy = (0.000, 0.176, 0.275)
+    navy_soft = (0.039, 0.255, 0.376)
     primary = (0.000, 0.545, 0.745)
-    soft = (0.902, 0.961, 0.984)
-    border = (0.850, 0.878, 0.902)
+    primary_dark = (0.000, 0.408, 0.580)
+    soft = (0.922, 0.969, 0.988)
+    surface = (0.980, 0.988, 0.994)
+    border = (0.840, 0.875, 0.905)
     ink = (0.051, 0.078, 0.110)
-    muted = (0.424, 0.459, 0.490)
+    muted = (0.404, 0.443, 0.482)
     white = (1.0, 1.0, 1.0)
     lvl_colors = {
         "high": (0.098, 0.529, 0.329),
-        "mid": (0.902, 0.655, 0.000),
+        "mid": (0.880, 0.620, 0.000),
         "low": (0.863, 0.208, 0.271),
+    }
+    lvl_soft = {
+        "high": (0.910, 0.969, 0.937),
+        "mid": (0.996, 0.969, 0.878),
+        "low": (0.992, 0.925, 0.933),
     }
     lvl_names = {
         "PT": {"high": "ALTO", "mid": "MÉDIO", "low": "BAIXO"},
@@ -971,142 +1330,356 @@ def generate_analysis_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
     lvl_rgb = lvl_colors.get(lvl_key, primary)
     lvl_name = lvl_names["EN" if is_en else "PT"][lvl_key]
 
-    # Cabeçalho
-    pdf.rect(0, pdf.PAGE_H - 86, pdf.PAGE_W, 86, fill_rgb=navy)
-    pdf.rect(0, pdf.PAGE_H - 90, pdf.PAGE_W, 4, fill_rgb=primary)
-    pdf.text(pdf.MARGIN, pdf.PAGE_H - 36, "RIATOTAI", size=20, bold=True, rgb=white)
+    # --- CABEÇALHO HERO (PÁGINA 1) ---
+    pdf.rect(0, pdf.PAGE_H - 92, pdf.PAGE_W, 92, fill_rgb=navy)
+    pdf.rect(0, pdf.PAGE_H - 96, pdf.PAGE_W, 4, fill_rgb=primary)
+    pdf.text(pdf.MARGIN, pdf.PAGE_H - 38, "RIATOTAI", size=22, bold=True, rgb=white)
     sub = (
         "AI Grant Proposal & Tender Analysis Report"
         if is_en
-        else "Relatório de Análise IA de Candidatura vs. Edital"
+        else "Relatório de Análise IA de Candidatura e Maturidade RIAT"
     )
-    pdf.text(pdf.MARGIN, pdf.PAGE_H - 56, sub, size=10, rgb=(0.369, 0.769, 0.918))
-    date_str = str(analysis["created_at"])[:10]
-    code_lbl = f"Code: {analysis['code']} | {date_str}" if is_en else f"Código: {analysis['code']} | {date_str}"
-    pdf.text(pdf.PAGE_W - pdf.MARGIN - 165, pdf.PAGE_H - 36, code_lbl, size=9.5, bold=True, rgb=white)
-    pdf.y = pdf.PAGE_H - 114
+    pdf.text(pdf.MARGIN, pdf.PAGE_H - 56, sub, size=9.8, rgb=(0.45, 0.81, 0.94))
+    pdf.text(pdf.MARGIN, pdf.PAGE_H - 74, "RIAT Optimization Through Artificial Intelligence", size=7.8, rgb=(0.68, 0.84, 0.92))
 
-    # Caixa de Score
-    pdf.rect(pdf.MARGIN, pdf.y - 54, w_usable, 60, fill_rgb=soft, stroke_rgb=primary, line_w=1.0)
-    score_lbl = "Estimated Alignment & Success Readiness" if is_en else "Índice de Alinhamento e Prontidão da Candidatura"
-    pdf.text(pdf.MARGIN + 14, pdf.y - 14, score_lbl, size=9.5, bold=True, rgb=navy)
-    pdf.text(pdf.MARGIN + 14, pdf.y - 38, f"{analysis['overall_score']:.1f}%", size=20, bold=True, rgb=primary)
-    pdf.rect(pdf.PAGE_W - pdf.MARGIN - 145, pdf.y - 38, 130, 26, fill_rgb=lvl_rgb)
-    pdf.text(pdf.PAGE_W - pdf.MARGIN - 132, pdf.y - 29, f"{'LEVEL' if is_en else 'NÍVEL'}: {lvl_name}", size=10, bold=True, rgb=white)
-    pdf.y -= 72
+    # Pill direita com código e data
+    pill_w, pill_h = 158.0, 42.0
+    pill_x = pdf.PAGE_W - pdf.MARGIN - pill_w
+    pill_y = pdf.PAGE_H - 68.0
+    pdf.rounded_rect(pill_x, pill_y, pill_w, pill_h, r=8.0, fill_rgb=navy_soft, stroke_rgb=primary, line_w=0.8)
+    pdf.text(pill_x + 12, pill_y + 26, f"{'REPORT CODE' if is_en else 'CÓDIGO DO RELATÓRIO'}", size=6.8, bold=True, rgb=(0.56, 0.84, 0.95))
+    pdf.text(pill_x + 12, pill_y + 11, f"{analysis['code']}  |  {date_str}", size=9.6, bold=True, rgb=white)
+    pdf.y = pdf.PAGE_H - 112.0
 
-    # 1. Contexto
-    pdf.text(pdf.MARGIN, pdf.y, "1. Context & Executive Summary" if is_en else "1. Contexto e Síntese Executiva", size=12, bold=True, rgb=navy)
-    pdf.y -= 16
+    # --- LINHA SUPERIOR EM 2 CARTÕES (SCORE RING + IDENTIFICAÇÃO) ---
+    top_h = 132.0
+    left_w = 164.0
+    gap = 12.0
+    right_w = w_usable - left_w - gap
+    card_y = pdf.y - top_h
+
+    # Cartão esquerdo: Score Ring + Pill de Nível
+    pdf.rounded_rect(pdf.MARGIN, card_y, left_w, top_h, r=9.0, fill_rgb=white, stroke_rgb=border, line_w=0.8)
+    ring_cx = pdf.MARGIN + left_w / 2.0
+    ring_cy = card_y + 78.0
+    pdf.arc_ring(ring_cx, ring_cy, 36.0, float(analysis["overall_score"]), stroke_w=6.8, fg_rgb=lvl_rgb)
+    pdf.text_centered(ring_cx, ring_cy - 3.0, f"{analysis['overall_score']:.0f}%", size=17.5, bold=True, rgb=ink)
+    pdf.text_centered(ring_cx, ring_cy - 15.0, "alignment" if is_en else "alinhamento", size=6.8, rgb=muted)
+
+    badge_txt = f"{'LEVEL' if is_en else 'NÍVEL'}: {lvl_name}"
+    badge_w = 112.0
+    pdf.rounded_rect(ring_cx - badge_w / 2.0, card_y + 12.0, badge_w, 19.0, r=9.5, fill_rgb=lvl_rgb)
+    pdf.text_centered(ring_cx, card_y + 18.2, badge_txt, size=8.5, bold=True, rgb=white)
+
+    # Cartão direito: Identificação da Análise
+    rx = pdf.MARGIN + left_w + gap
+    pdf.rounded_rect(rx, card_y, right_w, top_h, r=9.0, fill_rgb=white, stroke_rgb=border, line_w=0.8)
+    pdf.text(rx + 14, card_y + top_h - 19, "Analysis Identification" if is_en else "Identificação da Análise", size=10.2, bold=True, rgb=navy)
+    pdf.line(rx + 14, card_y + top_h - 24, rx + right_w - 14, card_y + top_h - 24, stroke_rgb=border, line_w=0.5)
+
     call_sum = res.get("call_summary") or {}
-    meta = [
-        ("Company" if is_en else "Empresa", f"{analysis['company_name']} (NIF: {analysis['company_nif']})"),
-        ("Analysis" if is_en else "Análise", analysis["title"]),
+    doc_parts = [d for d in (analysis["call_filename"], analysis["proposal_filename"], analysis["riat_filename"]) if d]
+    docs_str = " + ".join(doc_parts) if doc_parts else "N/D"
+    engine_lbl = "Gemini API" if analysis.get("ai_mode") == "gemini" else ("Modo Local" if not is_en else "Local Fallback")
+    meta_rows = [
+        ("Company" if is_en else "Empresa", f"{analysis['company_name']} (NIF {analysis['company_nif']})"),
+        ("Analysis" if is_en else "Análise", str(analysis["title"])),
         ("Funding Call" if is_en else "Edital / Aviso", str(call_sum.get("call_name") or analysis["call_filename"] or "N/D")),
-        ("Funding Entity" if is_en else "Entidade", str(call_sum.get("funding_entity") or "N/D")),
+        ("Authority" if is_en else "Entidade", str(call_sum.get("funding_entity") or "N/D")),
+        ("Documents" if is_en else "Documentos", docs_str),
+        ("AI Engine" if is_en else "Motor IA", engine_lbl),
     ]
-    for k, v in meta:
-        pdf.ensure_space(15)
-        pdf.text(pdf.MARGIN, pdf.y, f"{k}:", size=9.2, bold=True, rgb=muted)
-        pdf.text(pdf.MARGIN + 105, pdf.y, v[:84], size=9.2, rgb=ink)
-        pdf.y -= 14
-    pdf.y -= 4
-    if res.get("approval_outlook"):
-        pdf.wrapped_text(pdf.MARGIN, str(res["approval_outlook"]), width_chars=90, size=9.3, leading=13.0, rgb=ink)
-    pdf.y -= 8
+    my = card_y + top_h - 38.0
+    for k, v in meta_rows:
+        pdf.text(rx + 14, my, f"{k}:", size=8.2, bold=True, rgb=muted)
+        pdf.text(rx + 84, my, v[:48], size=8.2, rgb=ink)
+        my -= 15.2
 
-    # 2. Critérios de Avaliação do Edital
+    pdf.y = card_y - 12.0
+
+    # --- CAIXA DE SÍNTESE EXECUTIVA IA (ESPELHO DA .ai-box DO SITE) ---
+    outlook_txt = str(res.get("approval_outlook") or "").strip()
+    focus_txt = str(call_sum.get("key_focus") or "").strip()
+    out_lines = textwrap.wrap(outlook_txt, width=88) if outlook_txt else []
+    foc_lines = textwrap.wrap(focus_txt, width=88) if focus_txt else []
+    note_txt = (
+        "Automated decision-support analysis. Always verify legal eligibility directly against the official call notice."
+        if is_en
+        else "Análise automática de suporte à decisão. Valide sempre os critérios legais diretamente no aviso oficial."
+    )
+    ai_h = 34.0 + (len(out_lines) * 11.8) + (len(foc_lines) * 11.2 + (5.0 if foc_lines else 0.0)) + 16.0
+    pdf.ensure_space(ai_h + 8)
+    box_y = pdf.y - ai_h
+    pdf.rounded_rect(pdf.MARGIN, box_y, w_usable, ai_h, r=9.0, fill_rgb=navy)
+    pdf.rounded_rect(pdf.MARGIN, box_y, 5.0, ai_h, r=2.0, fill_rgb=primary)
+    cur_y = pdf.y - 18.0
+    pdf.text(pdf.MARGIN + 15, cur_y, "RIATOTAI Executive Synthesis" if is_en else "Síntese Executiva RIATOTAI", size=10.5, bold=True, rgb=white)
+    cur_y -= 15.0
+    for ln in out_lines:
+        pdf.text(pdf.MARGIN + 15, cur_y, ln, size=8.8, rgb=(0.91, 0.96, 0.99))
+        cur_y -= 11.8
+    if foc_lines:
+        cur_y -= 3.0
+        for ln in foc_lines:
+            pdf.text(pdf.MARGIN + 15, cur_y, ln, size=8.4, rgb=(0.74, 0.89, 0.96))
+            cur_y -= 11.2
+    pdf.text(pdf.MARGIN + 15, box_y + 9.0, note_txt, size=7.4, rgb=(0.56, 0.78, 0.89))
+    pdf.y = box_y - 16.0
+
+    # --- SECÇÕES DE AVALIAÇÃO ---
     criteria = res.get("criteria_evaluation") or []
+    elig = res.get("eligibility_checks") or []
+    riat_dims = res.get("riat_dimensions") or []
     eval_mode = res.get("evaluation_mode") or ("call_and_riat" if criteria else "riat_only")
-    pdf.ensure_space(34)
-    pdf.text(pdf.MARGIN, pdf.y, "2. Evaluation by Official Call Criteria" if is_en else "2. Avaliação por Critérios Oficiais do Edital", size=12, bold=True, rgb=navy)
-    pdf.y -= 18
-    if criteria:
-        for item in criteria:
-            pdf.ensure_space(28)
-            score = max(0.0, min(100.0, float(item.get("score", 0))))
-            bar_x = pdf.MARGIN + 205
-            bar_w = 215.0
-            fill_w = bar_w * (score / 100.0)
-            bar_rgb = lvl_colors["high"] if score >= 75 else (lvl_colors["mid"] if score >= 50 else lvl_colors["low"])
-            cname = str(item.get("criterion", ""))[:36]
-            pdf.text(pdf.MARGIN, pdf.y, cname, size=9.2, bold=True, rgb=ink)
-            pdf.rect(bar_x, pdf.y - 1, bar_w, 8, fill_rgb=(0.91, 0.93, 0.95), stroke_rgb=border, line_w=0.4)
-            pdf.rect(bar_x, pdf.y - 1, fill_w, 8, fill_rgb=bar_rgb)
-            pdf.text(bar_x + bar_w + 10, pdf.y, f"{score:.0f}%", size=9.2, bold=True, rgb=ink)
-            pdf.y -= 14
-            if item.get("gap"):
-                pdf.wrapped_text(pdf.MARGIN + 8, f"Gap: {item['gap']}", width_chars=86, size=8.4, leading=11.0, rgb=muted)
-            pdf.y -= 3
-    else:
+
+    def _draw_riat_section(sec_num: int) -> None:
+        if not riat_dims:
+            return
+        riat_avg = sum(float(x.get("score", 0)) for x in riat_dims) / len(riat_dims)
+        badge = f"{'RIAT Avg' if is_en else 'Média RIAT'}: {riat_avg:.1f}%"
+        sec_title = (
+            f"{sec_num}. Evaluation of the 16 RIAT Dimensions"
+            if is_en
+            else f"{sec_num}. Avaliação das 16 Dimensões RIAT"
+        )
+        # Mantém cabeçalho + radar + 16 barras juntos num bloco limpo
+        pdf.ensure_space(272)
+        pdf.section_heading(sec_title, badge=badge)
+
+        panel_h = 236.0
+        panel_y = pdf.y - panel_h
+        pdf.rounded_rect(pdf.MARGIN, panel_y, w_usable, panel_h, r=9.0, fill_rgb=white, stroke_rgb=border, line_w=0.75)
+
+        lang_key = "EN" if is_en else "PT"
+        codes = []
+        scores = []
+        for item in riat_dims:
+            dk = str(item.get("dimension", ""))
+            meta = RIAT_DIMENSIONS.get(dk)
+            codes.append(meta["code"] if meta else dk[:3])
+            scores.append(max(0.0, min(100.0, float(item.get("score", 0)))))
+
+        # Radar vetorial à esquerda
+        radar_cx = pdf.MARGIN + 112.0
+        radar_cy = panel_y + 124.0
+        pdf.draw_radar_16(radar_cx, radar_cy, 80.0, codes, scores, benchmark=75.0)
+        # Legenda compacta abaixo do radar
+        leg_y = panel_y + 14.0
+        pdf.rect(pdf.MARGIN + 22, leg_y + 1, 10, 5, fill_rgb=primary)
+        pdf.text(pdf.MARGIN + 36, leg_y, "Proposal" if is_en else "Candidatura", size=7.4, bold=True, rgb=ink)
+        pdf.line(pdf.MARGIN + 106, leg_y + 3.5, pdf.MARGIN + 120, leg_y + 3.5, stroke_rgb=(0.88, 0.64, 0.02), line_w=1.1, dashed=True)
+        pdf.text(pdf.MARGIN + 124, leg_y, "Ref. 75%", size=7.4, bold=True, rgb=muted)
+
+        # Divisória vertical suave
+        div_x = pdf.MARGIN + 224.0
+        pdf.line(div_x, panel_y + 12, div_x, panel_y + panel_h - 12, stroke_rgb=border, line_w=0.5)
+
+        # 16 Barras arredondadas à direita
+        bar_start_x = div_x + 12.0
+        track_x = div_x + 122.0
+        track_w = 132.0
+        row_y = panel_y + panel_h - 19.0
+        for item in riat_dims:
+            dk = str(item.get("dimension", ""))
+            meta = RIAT_DIMENSIONS.get(dk)
+            lbl = f"{meta['code']} {meta['label'][lang_key]}" if meta else dk
+            sc = max(0.0, min(100.0, float(item.get("score", 0))))
+            bcol = lvl_colors["high"] if sc >= 75 else (lvl_colors["mid"] if sc >= 50 else lvl_colors["low"])
+            pdf.text(bar_start_x, row_y, lbl[:22], size=7.6, bold=True, rgb=ink)
+            pdf.rounded_rect(track_x, row_y - 0.5, track_w, 6.2, r=3.1, fill_rgb=(0.91, 0.93, 0.95))
+            if sc > 1.0:
+                pdf.rounded_rect(track_x, row_y - 0.5, max(6.0, track_w * (sc / 100.0)), 6.2, r=3.1, fill_rgb=bcol)
+            pdf.text_right(pdf.MARGIN + w_usable - 10.0, row_y, f"{sc:.0f}%", size=7.6, bold=True, rgb=ink)
+            row_y -= 13.7
+
+        pdf.y = panel_y - 14.0
+
+    sec_idx = 1
+
+    # Caso não existam critérios de edital, mostra aviso e promove as 16 dimensões RIAT para o topo
+    if not criteria:
         if eval_mode == "riat_only_no_call_criteria":
-            no_crit_msg = (
+            info_msg = (
                 "The uploaded funding call does not specify official evaluation criteria. Evaluation was performed exclusively against the 16 RIAT Dimensions."
                 if is_en
-                else "O edital submetido nao especifica criterios oficiais de avaliacao. A avaliacao foi efetuada exclusivamente segundo as 16 Dimensoes RIAT."
+                else "O edital submetido não especifica critérios oficiais de avaliação. A avaliação foi efetuada exclusivamente segundo as 16 Dimensões RIAT."
             )
         else:
-            no_crit_msg = (
+            info_msg = (
                 "No funding call was uploaded. Evaluation was performed exclusively against the 16 RIAT Dimensions."
                 if is_en
-                else "Nao foi submetido nenhum edital. A avaliacao foi efetuada exclusivamente segundo as 16 Dimensoes RIAT."
+                else "Não foi submetido nenhum edital. A avaliação foi efetuada exclusivamente segundo as 16 Dimensões RIAT."
             )
-        pdf.wrapped_text(pdf.MARGIN, no_crit_msg, width_chars=90, size=9.0, leading=12.5, rgb=muted)
-        pdf.y -= 6
+        info_lines = textwrap.wrap(info_msg, width=90)
+        ih = 16.0 + len(info_lines) * 11.5
+        pdf.ensure_space(ih + 8)
+        iy = pdf.y - ih
+        pdf.rounded_rect(pdf.MARGIN, iy, w_usable, ih, r=7.0, fill_rgb=soft, stroke_rgb=primary, line_w=0.6)
+        cy = pdf.y - 14.0
+        for ln in info_lines:
+            pdf.text(pdf.MARGIN + 12, cy, ln, size=8.5, bold=True, rgb=primary_dark)
+            cy -= 11.5
+        pdf.y = iy - 12.0
 
-    # 3. Avaliação das 16 Dimensões RIAT
-    riat_dims = res.get("riat_dimensions") or []
-    if riat_dims:
-        pdf.ensure_space(36)
-        pdf.text(pdf.MARGIN, pdf.y, "3. Evaluation of the 16 RIAT Dimensions" if is_en else "3. Avaliação das 16 Dimensões RIAT", size=12, bold=True, rgb=navy)
-        pdf.y -= 18
-        lang_key = "EN" if is_en else "PT"
-        for item in riat_dims:
-            pdf.ensure_space(16)
-            dim_key = str(item.get("dimension", ""))
-            dim_meta = RIAT_DIMENSIONS.get(dim_key)
-            dim_lbl = f"{dim_meta['code']} {dim_meta['label'][lang_key]}" if dim_meta else dim_key
-            score = max(0.0, min(100.0, float(item.get("score", 0))))
-            bar_x = pdf.MARGIN + 185
-            bar_w = 235.0
-            fill_w = bar_w * (score / 100.0)
-            bar_rgb = lvl_colors["high"] if score >= 75 else (lvl_colors["mid"] if score >= 50 else lvl_colors["low"])
-            pdf.text(pdf.MARGIN, pdf.y, dim_lbl[:32], size=8.8, bold=True, rgb=ink)
-            pdf.rect(bar_x, pdf.y - 1, bar_w, 7, fill_rgb=(0.91, 0.93, 0.95), stroke_rgb=border, line_w=0.4)
-            pdf.rect(bar_x, pdf.y - 1, fill_w, 7, fill_rgb=bar_rgb)
-            pdf.text(bar_x + bar_w + 10, pdf.y, f"{score:.0f}%", size=8.8, bold=True, rgb=ink)
-            pdf.y -= 14
-        pdf.y -= 6
+        _draw_riat_section(sec_idx)
+        sec_idx += 1
+    else:
+        # Critérios Oficiais do Edital em cartões limpos
+        pdf.section_heading(
+            f"{sec_idx}. Evaluation by Official Funding Call Criteria"
+            if is_en
+            else f"{sec_idx}. Avaliação por Critérios Oficiais do Edital"
+        )
+        sec_idx += 1
+        for item in criteria:
+            sc = max(0.0, min(100.0, float(item.get("score", 0))))
+            bcol = lvl_colors["high"] if sc >= 75 else (lvl_colors["mid"] if sc >= 50 else lvl_colors["low"])
+            w_txt = f" ({item['weight']})" if item.get("weight") and item.get("weight") != "N/D" else ""
+            cname = f"{item.get('criterion', '')}{w_txt}"
+            ev_lines = textwrap.wrap(f"{'Evidence:' if is_en else 'Evidência:'} {item['evidence']}", width=90) if item.get("evidence") else []
+            gap_lines = textwrap.wrap(f"{'Gap:' if is_en else 'Lacuna:'} {item['gap']}", width=90) if item.get("gap") else []
+            ch = 32.0 + len(ev_lines) * 10.6 + len(gap_lines) * 10.6 + (4.0 if (ev_lines or gap_lines) else 0.0)
+            pdf.ensure_space(ch + 6)
+            cy_bot = pdf.y - ch
+            pdf.rounded_rect(pdf.MARGIN, cy_bot, w_usable, ch, r=7.0, fill_rgb=surface, stroke_rgb=border, line_w=0.6)
+            pdf.rounded_rect(pdf.MARGIN, cy_bot, 4.0, ch, r=2.0, fill_rgb=bcol)
 
-    # 4. Plano de Melhoria Prioritário
+            top_line_y = pdf.y - 15.0
+            pdf.text(pdf.MARGIN + 12, top_line_y, cname[:46], size=9.2, bold=True, rgb=ink)
+            bar_x = pdf.MARGIN + 275.0
+            bar_w = 185.0
+            pdf.rounded_rect(bar_x, top_line_y - 0.5, bar_w, 7.5, r=3.7, fill_rgb=(0.89, 0.92, 0.94))
+            if sc > 1.0:
+                pdf.rounded_rect(bar_x, top_line_y - 0.5, max(7.0, bar_w * (sc / 100.0)), 7.5, r=3.7, fill_rgb=bcol)
+            pdf.text_right(pdf.MARGIN + w_usable - 10.0, top_line_y, f"{sc:.0f}%", size=9.2, bold=True, rgb=bcol)
+
+            ty = top_line_y - 14.0
+            for ln in ev_lines:
+                pdf.text(pdf.MARGIN + 12, ty, ln, size=8.1, rgb=muted)
+                ty -= 10.6
+            for ln in gap_lines:
+                pdf.text(pdf.MARGIN + 12, ty, ln, size=8.1, rgb=(0.55, 0.22, 0.25))
+                ty -= 10.6
+            pdf.y = cy_bot - 7.0
+        pdf.y -= 6.0
+
+        _draw_riat_section(sec_idx)
+        sec_idx += 1
+
+    # --- ELEGIBILIDADE (SE EXISTIR) ---
+    if elig:
+        pdf.section_heading(
+            f"{sec_idx}. Eligibility & Formal Requirements"
+            if is_en
+            else f"{sec_idx}. Verificação de Elegibilidade e Requisitos Formais"
+        )
+        sec_idx += 1
+        st_map = {
+            "cumprido": ("COMPLIANT" if is_en else "CUMPRIDO", lvl_colors["high"], lvl_soft["high"]),
+            "parcial": ("PARTIAL" if is_en else "PARCIAL", lvl_colors["mid"], lvl_soft["mid"]),
+            "em_falta": ("MISSING" if is_en else "EM FALTA", lvl_colors["low"], lvl_soft["low"]),
+        }
+        for e in elig:
+            st_raw = str(e.get("status", "parcial")).lower()
+            st_lbl, st_fg, st_bg = st_map.get(st_raw, st_map["parcial"])
+            req_txt = str(e.get("requirement", ""))
+            note_txt_e = str(e.get("note", ""))
+            note_lines = textwrap.wrap(note_txt_e, width=76) if note_txt_e else []
+            eh = 22.0 + len(note_lines) * 10.2
+            pdf.ensure_space(eh + 5)
+            ey_bot = pdf.y - eh
+            pdf.rounded_rect(pdf.MARGIN, ey_bot, w_usable, eh, r=6.0, fill_rgb=white, stroke_rgb=border, line_w=0.55)
+            pdf.rounded_rect(pdf.MARGIN + 8, pdf.y - 17.5, 62.0, 13.0, r=6.5, fill_rgb=st_bg, stroke_rgb=st_fg, line_w=0.4)
+            pdf.text_centered(pdf.MARGIN + 39.0, pdf.y - 13.8, st_lbl, size=6.8, bold=True, rgb=st_fg)
+            pdf.text(pdf.MARGIN + 78, pdf.y - 13.8, req_txt[:72], size=8.6, bold=True, rgb=ink)
+            ny = pdf.y - 25.0
+            for ln in note_lines:
+                pdf.text(pdf.MARGIN + 78, ny, ln, size=7.9, rgb=muted)
+                ny -= 10.2
+            pdf.y = ey_bot - 5.0
+        pdf.y -= 8.0
+
+    # --- PLANO DE MELHORIA PRIORITÁRIO ---
     recs = res.get("recommendations") or []
-    pdf.ensure_space(34)
-    pdf.text(pdf.MARGIN, pdf.y, "4. Priority Improvement Plan" if is_en else "4. Plano de Melhoria Prioritário", size=12, bold=True, rgb=navy)
-    pdf.y -= 16
-    for rec in recs:
-        prio = str(rec.get("priority", "media")).upper()
-        sec = str(rec.get("section", ""))
-        crit = str(rec.get("criterion", ""))
-        pdf.ensure_space(40)
-        pdf.text(pdf.MARGIN, pdf.y, f"[{prio}] {crit} - {sec}"[:88], size=9.6, bold=True, rgb=primary)
-        pdf.y -= 12.5
-        if rec.get("issue"):
-            pdf.wrapped_text(pdf.MARGIN + 10, str(rec["issue"]), width_chars=86, size=8.8, leading=11.5, rgb=ink)
-        if rec.get("suggestion"):
-            pdf.wrapped_text(pdf.MARGIN + 10, f"Sugestao: {rec['suggestion']}" if not is_en else f"Suggestion: {rec['suggestion']}", width_chars=86, size=8.8, leading=11.5, rgb=muted)
-        pdf.y -= 4
+    if recs:
+        pdf.section_heading(
+            f"{sec_idx}. Priority Improvement Plan"
+            if is_en
+            else f"{sec_idx}. Plano de Melhoria Prioritário"
+        )
+        sec_idx += 1
+        prio_styles = {
+            "alta": ("HIGH" if is_en else "ALTA", lvl_colors["low"], lvl_soft["low"]),
+            "media": ("MEDIUM" if is_en else "MÉDIA", lvl_colors["mid"], lvl_soft["mid"]),
+            "baixa": ("LOW" if is_en else "BAIXA", primary, soft),
+        }
+        for rec in recs:
+            pr = str(rec.get("priority", "media")).lower()
+            pr_lbl, pr_fg, pr_bg = prio_styles.get(pr, prio_styles["media"])
+            hdr = f"{rec.get('criterion', '')} - {rec.get('section', '')}"
+            iss_lines = textwrap.wrap(f"{'Gap:' if is_en else 'Lacuna:'} {rec['issue']}", width=88) if rec.get("issue") else []
+            sug_lines = textwrap.wrap(f"{'Suggestion:' if is_en else 'Sugestão:'} {rec['suggestion']}", width=88) if rec.get("suggestion") else []
+            rh = 28.0 + len(iss_lines) * 10.8 + len(sug_lines) * 10.8 + (3.0 if (iss_lines and sug_lines) else 0.0)
+            pdf.ensure_space(rh + 6)
+            ry_bot = pdf.y - rh
+            pdf.rounded_rect(pdf.MARGIN, ry_bot, w_usable, rh, r=7.0, fill_rgb=white, stroke_rgb=border, line_w=0.6)
+            pdf.rounded_rect(pdf.MARGIN, ry_bot, 4.0, rh, r=2.0, fill_rgb=pr_fg)
 
-    # 5. Pontos Fortes e Riscos
+            pdf.rounded_rect(pdf.MARGIN + 11, pdf.y - 18.0, 48.0, 13.0, r=6.5, fill_rgb=pr_bg)
+            pdf.text_centered(pdf.MARGIN + 35.0, pdf.y - 14.2, pr_lbl, size=7.0, bold=True, rgb=pr_fg)
+            pdf.text(pdf.MARGIN + 66, pdf.y - 14.5, hdr[:70], size=9.0, bold=True, rgb=navy)
+
+            ry_t = pdf.y - 29.0
+            for ln in iss_lines:
+                pdf.text(pdf.MARGIN + 12, ry_t, ln, size=8.2, rgb=ink)
+                ry_t -= 10.8
+            if iss_lines and sug_lines:
+                ry_t -= 2.0
+            for ln in sug_lines:
+                pdf.text(pdf.MARGIN + 12, ry_t, ln, size=8.2, rgb=primary_dark)
+                ry_t -= 10.8
+            pdf.y = ry_bot - 6.5
+        pdf.y -= 6.0
+
+    # --- PONTOS FORTES E RISCOS (2 COLUNAS LADO A LADO) ---
     strengths = res.get("strengths") or []
     risks = res.get("risks") or []
     if strengths or risks:
-        pdf.ensure_space(34)
-        pdf.text(pdf.MARGIN, pdf.y, "5. Strengths & Key Risks" if is_en else "5. Pontos Fortes e Principais Riscos", size=12, bold=True, rgb=navy)
-        pdf.y -= 15
-        for s in strengths:
-            pdf.wrapped_text(pdf.MARGIN + 8, f"+ {s}", width_chars=88, size=8.8, leading=11.5, rgb=lvl_colors["high"])
-        pdf.y -= 4
-        for r in risks:
-            pdf.wrapped_text(pdf.MARGIN + 8, f"- {r}", width_chars=88, size=8.8, leading=11.5, rgb=lvl_colors["low"])
+        pdf.section_heading(
+            f"{sec_idx}. Strengths & Key Risks"
+            if is_en
+            else f"{sec_idx}. Pontos Fortes e Principais Riscos"
+        )
+        col_gap = 12.0
+        col_w = (w_usable - col_gap) / 2.0
+        s_wrapped = [textwrap.wrap(f"+ {s}", width=42) for s in strengths]
+        r_wrapped = [textwrap.wrap(f"- {r}", width=42) for r in risks]
+        s_h = 30.0 + sum(len(lines) * 10.8 + 4.0 for lines in s_wrapped)
+        r_h = 30.0 + sum(len(lines) * 10.8 + 4.0 for lines in r_wrapped)
+        box_h = max(64.0, s_h, r_h)
+        pdf.ensure_space(box_h + 8)
+        by_bot = pdf.y - box_h
+
+        # Cartão esquerdo: Pontos Fortes
+        pdf.rounded_rect(pdf.MARGIN, by_bot, col_w, box_h, r=8.0, fill_rgb=lvl_soft["high"], stroke_rgb=lvl_colors["high"], line_w=0.6)
+        pdf.text(pdf.MARGIN + 12, pdf.y - 17, "Proposal Strengths" if is_en else "Pontos Fortes da Candidatura", size=9.4, bold=True, rgb=lvl_colors["high"])
+        sy = pdf.y - 31.0
+        for lines in s_wrapped:
+            for ln in lines:
+                pdf.text(pdf.MARGIN + 12, sy, ln, size=8.2, rgb=ink)
+                sy -= 10.8
+            sy -= 4.0
+
+        # Cartão direito: Riscos
+        rx2 = pdf.MARGIN + col_w + col_gap
+        pdf.rounded_rect(rx2, by_bot, col_w, box_h, r=8.0, fill_rgb=lvl_soft["low"], stroke_rgb=lvl_colors["low"], line_w=0.6)
+        pdf.text(rx2 + 12, pdf.y - 17, "Rejection / Penalty Risks" if is_en else "Riscos de Exclusão ou Penalização", size=9.4, bold=True, rgb=lvl_colors["low"])
+        ry2 = pdf.y - 31.0
+        for lines in r_wrapped:
+            for ln in lines:
+                pdf.text(rx2 + 12, ry2, ln, size=8.2, rgb=ink)
+                ry2 -= 10.8
+            ry2 -= 4.0
+        pdf.y = by_bot - 10.0
 
     return pdf.build("RIATOTAI - AI Grant Proposal & Tender Analysis")

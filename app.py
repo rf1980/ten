@@ -118,7 +118,12 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "lbl_riat_text": "Ou cole o resumo do RIAT",
         "btn_run_analysis": "Analisar Candidatura com IA",
         "err_missing_docs": "Forneça pelo menos a Candidatura / Proposta (ficheiro ou texto). O Edital do Concurso é opcional.",
-        "spinner_analyzing": "A analisar a documentação com IA (pode demorar 15 a 30 segundos em PDFs extensos)...",
+        "err_invalid_doc_title": "Documento rejeitado na validação automática",
+        "err_invalid_proposal_default": "O documento carregado como Candidatura não corresponde a uma candidatura ou proposta de projeto de financiamento.",
+        "err_invalid_call_default": "O documento carregado como Edital não corresponde a um aviso ou regulamento de concurso.",
+        "err_detected_type_lbl": "Tipo de documento detetado:",
+        "err_invalid_hint": "Verifique os ficheiros selecionados e carregue uma candidatura/proposta de projeto válida (a análise não foi gravada no histórico).",
+        "spinner_analyzing": "A validar e analisar a documentação com IA (pode demorar 15 a 30 segundos em PDFs extensos)...",
         # Relatórios
         "rep_eyebrow": "Relatórios e Histórico SQL",
         "rep_title": "Relatório de Análise e Recomendações de Melhoria",
@@ -292,7 +297,12 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "lbl_riat_text": "Or paste RIAT summary",
         "btn_run_analysis": "Analyze Proposal with AI",
         "err_missing_docs": "Please provide at least the Proposal / Application (file upload or pasted text). The Funding Call is optional.",
-        "spinner_analyzing": "Analyzing submitted documents with AI (may take 15-30 seconds for large PDFs)...",
+        "err_invalid_doc_title": "Document rejected by automatic validation",
+        "err_invalid_proposal_default": "The document uploaded as a Proposal does not appear to be a grant proposal or project application.",
+        "err_invalid_call_default": "The document uploaded as a Funding Call does not appear to be a funding call or tender notice.",
+        "err_detected_type_lbl": "Detected document type:",
+        "err_invalid_hint": "Please check your selected files and upload a valid project proposal (nothing was saved to history).",
+        "spinner_analyzing": "Validating and analyzing submitted documents with AI (may take 15-30 seconds for large PDFs)...",
         # Reports
         "rep_eyebrow": "Reports and SQL History",
         "rep_title": "Analysis Report and Improvement Recommendations",
@@ -876,6 +886,21 @@ def _render_analyze_page(lang: str, t: dict[str, Any], active_company: dict[str,
                 )
             if err_msg:
                 st.warning(f"Gemini fallback: {err_msg}")
+
+            if res.get("validation_failed"):
+                dv = res.get("document_validation") or {}
+                lines = [f"**{t['err_invalid_doc_title']}**"]
+                if not dv.get("is_valid_proposal", True):
+                    if dv.get("detected_proposal_type"):
+                        lines.append(f"- {t['err_detected_type_lbl']} {dv['detected_proposal_type']}")
+                    lines.append(f"- {dv.get('proposal_rejection_reason') or t['err_invalid_proposal_default']}")
+                if not dv.get("is_valid_call", True):
+                    if dv.get("detected_call_type"):
+                        lines.append(f"- {t['err_detected_type_lbl']} {dv['detected_call_type']}")
+                    lines.append(f"- {dv.get('call_rejection_reason') or t['err_invalid_call_default']}")
+                lines.append(f"\n{t['err_invalid_hint']}")
+                st.error("\n".join(lines))
+                return
 
             call_label = (
                 call_file.name
