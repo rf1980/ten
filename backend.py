@@ -25,6 +25,26 @@ DEFAULT_GEMINI_MODEL = "gemini-3-flash-preview"
 FALLBACK_GEMINI_MODELS = ("gemini-3-flash-preview", "gemini-flash-lite-latest", "gemini-flash-latest")
 MAX_PDF_BYTES = 15 * 1024 * 1024
 
+# --- AS 16 DIMENSÕES DO REFERENCIAL RIAT (PT / EN) ---
+RIAT_DIMENSIONS: dict[str, dict[str, Any]] = {
+    "Anticipation": {"code": "D01", "label": {"PT": "Antecipação", "EN": "Anticipation"}},
+    "Reflection": {"code": "D02", "label": {"PT": "Reflexão", "EN": "Reflection"}},
+    "Inclusion": {"code": "D03", "label": {"PT": "Inclusão", "EN": "Inclusion"}},
+    "Responsiveness": {"code": "D04", "label": {"PT": "Responsividade", "EN": "Responsiveness"}},
+    "Transparency": {"code": "D05", "label": {"PT": "Transparência", "EN": "Transparency"}},
+    "Governance": {"code": "D06", "label": {"PT": "Governança", "EN": "Governance"}},
+    "Legal": {"code": "D07", "label": {"PT": "Conformidade Legal", "EN": "Legal"}},
+    "Ethical": {"code": "D08", "label": {"PT": "Ética", "EN": "Ethical"}},
+    "Environmental": {"code": "D09", "label": {"PT": "Ambiental", "EN": "Environmental"}},
+    "Social": {"code": "D10", "label": {"PT": "Social", "EN": "Social"}},
+    "Economic": {"code": "D11", "label": {"PT": "Económica", "EN": "Economic"}},
+    "Technological": {"code": "D12", "label": {"PT": "Tecnológica", "EN": "Technological"}},
+    "Organizational": {"code": "D13", "label": {"PT": "Organizacional", "EN": "Organizational"}},
+    "Educational": {"code": "D14", "label": {"PT": "Educacional", "EN": "Educational"}},
+    "Industrial": {"code": "D15", "label": {"PT": "Industrial", "EN": "Industrial"}},
+    "Entrepreneurial": {"code": "D16", "label": {"PT": "Empreendedorismo", "EN": "Entrepreneurial"}},
+}
+
 
 # --- CONFIGURAÇÃO GEMINI (.env) ---
 def _read_env_file(env_path: Path = ENV_PATH) -> dict[str, str]:
@@ -399,74 +419,161 @@ def _call_gemini_multimodal_json(parts: list[dict[str, Any]], timeout: int = 60)
     raise last_err or RuntimeError("Nao foi possivel contactar a Gemini API.")
 
 
-def _fallback_analysis(call_text: str, proposal_text: str, lang: str) -> dict[str, Any]:
+def _fallback_analysis(
+    call_text: str,
+    proposal_text: str,
+    lang: str,
+    has_call: bool = True,
+) -> dict[str, Any]:
     """Análise heurística local de recurso caso a Gemini API esteja indisponível."""
     is_en = lang == "EN"
     prop_low = proposal_text.lower()
-    checks_spec = [
-        ("Objetivos e alinhamento com o aviso", ["objetivo", "aviso", "meta", "objective", "call"]),
-        ("Plano de trabalhos e cronograma", ["cronograma", "plano", "marco", "atividade", "timeline", "milestone"]),
-        ("Orçamento e viabilidade financeira", ["orcamento", "orçamento", "investimento", "budget", "viabilidade"]),
-        ("Inovação, TRL e diferenciação", ["inovacao", "inovação", "trl", "prototipo", "protótipo", "innovation"]),
-        ("Sustentabilidade ambiental / DNSH", ["dnsh", "carbono", "ambiental", "circular", "sustainability"]),
-        ("Ética, RGPD e impacto social", ["etica", "ética", "rgpd", "gdpr", "social", "inclusao", "inclusão"]),
-    ]
+    call_low = call_text.lower()
+
+    # Verifica se o edital (quando fornecido em texto) menciona critérios de avaliação
+    criteria_hints = ("criterio", "critério", "merito", "mérito", "pondera", "peso", "criterion", "criteria", "weight", "scoring")
+    call_specifies_criteria = has_call and (
+        call_text.startswith("[PDF:") or any(h in call_low for h in criteria_hints)
+    )
+
+    riat_kw_map = {
+        "Anticipation": ["risco", "impacto", "prospetiva", "futuro", "forecast", "risk"],
+        "Reflection": ["revisao", "revisão", "hipotese", "hipótese", "critica", "review"],
+        "Inclusion": ["stakeholder", "cidadao", "cidadão", "utilizador", "codesign", "comunidade"],
+        "Responsiveness": ["feedback", "adaptacao", "adaptação", "iterar", "flexibilidade"],
+        "Transparency": ["open access", "fair", "ciencia aberta", "ciência aberta", "dados abertos", "divulgacao"],
+        "Governance": ["governanca", "governança", "comite", "comité", "advisory", "gestao de risco"],
+        "Legal": ["rgpd", "gdpr", "ai act", "legal", "regulamento", "diretiva", "seguranca"],
+        "Ethical": ["etica", "ética", "privacidade", "direitos", "equidade", "discriminacao"],
+        "Environmental": ["dnsh", "carbono", "lca", "ambiental", "circular", "residuo", "biodegradavel"],
+        "Social": ["social", "inclusao", "inclusão", "saude", "saúde", "bem-estar", "desigualdade"],
+        "Economic": ["orcamento", "orçamento", "viabilidade", "val", "tir", "financeir", "emprego"],
+        "Technological": ["trl", "tecnologia", "prototipo", "protótipo", "modular", "interoperavel"],
+        "Organizational": ["igualdade", "genero", "género", "gep", "equipa", "formacao"],
+        "Educational": ["workshop", "formacao", "formação", "disseminacao", "literacia", "educacao"],
+        "Industrial": ["industrial", "fabril", "cadeia de valor", "extrusora", "escalabilidade"],
+        "Entrepreneurial": ["patente", "propriedade intelectual", "comercial", "mercado", "exporta", "go-to-market"],
+    }
+    riat_dims = []
+    for dim_key, kws in riat_kw_map.items():
+        hits = sum(1 for kw in kws if kw in prop_low)
+        sc = min(90, 30 + hits * 20) if proposal_text and not proposal_text.startswith("[PDF:") else 50
+        riat_dims.append({
+            "dimension": dim_key,
+            "score": sc,
+            "evidence": (
+                "Indicadores identificados no texto da candidatura." if (not is_en and hits > 0)
+                else ("Indicators detected in proposal text." if (is_en and hits > 0)
+                      else ("Sem evidencia explicita no modo local." if not is_en else "No explicit evidence in local mode."))
+            ),
+            "gap": "" if sc >= 70 else ("Reforcar evidencia especifica nesta dimensao RIAT." if not is_en else "Strengthen explicit evidence for this RIAT dimension."),
+        })
+
     criteria = []
     eligibility = []
     strengths = []
     recs = []
-    total = 0
-    for name, kws in checks_spec:
-        hits = sum(1 for kw in kws if kw in prop_low)
-        score = min(90, 25 + hits * 20) if proposal_text and not proposal_text.startswith("[PDF:") else 55
-        total += score
-        status = "cumprido" if score >= 70 else ("parcial" if score >= 45 else "em_falta")
-        eligibility.append({
-            "requirement": name,
-            "status": status,
-            "note": (
-                "Evidence detected in proposal text." if (is_en and status == "cumprido")
-                else ("Evidencia detetada no texto da candidatura." if status == "cumprido"
-                      else ("Needs stronger detail and quantitative evidence." if is_en else "Necessita de maior detalhe e evidencias quantitativas."))
-            ),
-        })
-        criteria.append({
-            "criterion": name,
-            "weight": "N/D",
-            "score": score,
-            "evidence": "Topico abordado na candidatura." if not is_en else "Topic addressed in proposal.",
-            "gap": "" if score >= 70 else ("Reforcar indicadores mensuraveis e alinhamento com o edital." if not is_en else "Strengthen measurable KPIs and call alignment."),
-        })
-        if score >= 70:
-            strengths.append(f"{name}: cobertura consistente no documento submetido.")
-        else:
-            recs.append({
-                "priority": "alta" if score < 45 else "media",
-                "criterion": name,
-                "section": name,
-                "issue": f"Cobertura insuficiente em '{name}' face ao edital." if not is_en else f"Insufficient coverage of '{name}' against the call.",
-                "suggestion": (
-                    f"Adicionar subseccao dedicada a '{name}' com metas quantitativas, entregaveis e evidencia documental."
-                    if not is_en
-                    else f"Add a dedicated subsection for '{name}' with quantitative targets, deliverables, and documentary evidence."
+    if call_specifies_criteria:
+        checks_spec = [
+            ("Objetivos e alinhamento com o aviso", ["objetivo", "aviso", "meta", "objective", "call"]),
+            ("Plano de trabalhos e cronograma", ["cronograma", "plano", "marco", "atividade", "timeline", "milestone"]),
+            ("Orçamento e viabilidade financeira", ["orcamento", "orçamento", "investimento", "budget", "viabilidade"]),
+            ("Inovação, TRL e diferenciação", ["inovacao", "inovação", "trl", "prototipo", "protótipo", "innovation"]),
+            ("Sustentabilidade ambiental / DNSH", ["dnsh", "carbono", "ambiental", "circular", "sustainability"]),
+            ("Ética, RGPD e impacto social", ["etica", "ética", "rgpd", "gdpr", "social", "inclusao", "inclusão"]),
+        ]
+        total = 0
+        for name, kws in checks_spec:
+            hits = sum(1 for kw in kws if kw in prop_low)
+            score = min(90, 25 + hits * 20) if proposal_text and not proposal_text.startswith("[PDF:") else 55
+            total += score
+            status = "cumprido" if score >= 70 else ("parcial" if score >= 45 else "em_falta")
+            eligibility.append({
+                "requirement": name,
+                "status": status,
+                "note": (
+                    "Evidence detected in proposal text." if (is_en and status == "cumprido")
+                    else ("Evidencia detetada no texto da candidatura." if status == "cumprido"
+                          else ("Needs stronger detail and quantitative evidence." if is_en else "Necessita de maior detalhe e evidencias quantitativas."))
                 ),
             })
+            criteria.append({
+                "criterion": name,
+                "weight": "N/D",
+                "score": score,
+                "evidence": "Topico abordado na candidatura." if not is_en else "Topic addressed in proposal.",
+                "gap": "" if score >= 70 else ("Reforcar indicadores mensuraveis e alinhamento com o edital." if not is_en else "Strengthen measurable KPIs and call alignment."),
+            })
+            if score >= 70:
+                strengths.append(f"{name}: cobertura consistente no documento submetido.")
+            else:
+                recs.append({
+                    "priority": "alta" if score < 45 else "media",
+                    "criterion": name,
+                    "section": name,
+                    "issue": f"Cobertura insuficiente em '{name}' face ao edital." if not is_en else f"Insufficient coverage of '{name}' against the call.",
+                    "suggestion": (
+                        f"Adicionar subseccao dedicada a '{name}' com metas quantitativas, entregaveis e evidencia documental."
+                        if not is_en
+                        else f"Add a dedicated subsection for '{name}' with quantitative targets, deliverables, and documentary evidence."
+                    ),
+                })
+        overall = round(total / len(checks_spec), 1)
+        eval_mode = "call_and_riat"
+    else:
+        overall = round(sum(float(d["score"]) for d in riat_dims) / len(riat_dims), 1)
+        eval_mode = "riat_only" if not has_call else "riat_only_no_call_criteria"
+        lang_key = "EN" if is_en else "PT"
+        sorted_dims = sorted(riat_dims, key=lambda x: x["score"])
+        for d in sorted_dims[:5]:
+            meta = RIAT_DIMENSIONS[d["dimension"]]
+            lbl = f"{meta['code']} {meta['label'][lang_key]}"
+            recs.append({
+                "priority": "alta" if d["score"] < 45 else "media",
+                "criterion": lbl,
+                "section": lbl,
+                "issue": f"Maturidade reduzida na dimensao RIAT '{lbl}'." if not is_en else f"Low maturity in RIAT dimension '{lbl}'.",
+                "suggestion": (
+                    f"Incluir evidencias concretas, metas e medidas de mitigacao para a dimensao '{lbl}'."
+                    if not is_en
+                    else f"Include concrete evidence, targets, and mitigation measures for dimension '{lbl}'."
+                ),
+            })
+        for d in sorted_dims[-3:]:
+            if d["score"] >= 60:
+                meta = RIAT_DIMENSIONS[d["dimension"]]
+                lbl = f"{meta['code']} {meta['label'][lang_key]}"
+                strengths.append(
+                    f"{lbl}: evidencia positiva identificada na candidatura."
+                    if not is_en
+                    else f"{lbl}: positive evidence identified in the proposal."
+                )
 
-    overall = round(total / len(checks_spec), 1)
+    call_name_fb = (
+        ("Sem edital submetido (Avaliacao RIAT)" if not is_en else "No funding call provided (RIAT Evaluation)")
+        if not has_call
+        else ("Analise local (Configure GEMINI_API_KEY para leitura completa de PDFs)" if not is_en else "Local analysis (Set GEMINI_API_KEY for full PDF reading)")
+    )
     return {
+        "evaluation_mode": eval_mode,
         "call_summary": {
-            "call_name": "Analise local (Configure GEMINI_API_KEY para leitura completa de PDFs)" if not is_en else "Local analysis (Set GEMINI_API_KEY for full PDF reading)",
+            "call_name": call_name_fb,
             "funding_entity": "N/D",
-            "key_focus": "Verificacao heuristica de cobertura tematica." if not is_en else "Heuristic thematic coverage check.",
+            "key_focus": (
+                "Avaliacao exclusiva segundo as 16 dimensoes RIAT." if (not call_specifies_criteria and not is_en)
+                else ("Evaluation exclusively based on the 16 RIAT dimensions." if not call_specifies_criteria
+                      else ("Verificacao heuristica de cobertura tematica." if not is_en else "Heuristic thematic coverage check."))
+            ),
         },
         "overall_score": overall,
         "approval_outlook": (
-            "Analise efetuada em modo local de recurso. Ative a Gemini API em .env para cruzamento semantico completo do edital e da candidatura (incluindo PDFs)."
+            "Analise efetuada em modo local de recurso. Ative a Gemini API em .env para analise semantica completa (incluindo PDFs)."
             if not is_en
-            else "Analysis executed in local fallback mode. Enable the Gemini API in .env for full semantic cross-analysis of the call and proposal (including PDFs)."
+            else "Analysis executed in local fallback mode. Enable the Gemini API in .env for full semantic analysis (including PDFs)."
         ),
         "eligibility_checks": eligibility,
         "criteria_evaluation": criteria,
+        "riat_dimensions": riat_dims,
         "strengths": strengths or (["Estrutura inicial identificada."] if not is_en else ["Initial structure identified."]),
         "risks": [
             "Modo local nao interpreta tabelas ou clausulas complexas de PDFs."
@@ -477,85 +584,179 @@ def _fallback_analysis(call_text: str, proposal_text: str, lang: str) -> dict[st
     }
 
 
+def _normalize_riat_dimensions(raw_items: Any, lang: str) -> list[dict[str, Any]]:
+    """Garante que todas as 16 dimensões RIAT estão presentes na ordem canónica D01-D16."""
+    is_en = lang == "EN"
+    by_key: dict[str, dict[str, Any]] = {}
+    lookup_by_label = {
+        meta["label"][k].lower(): dim_key
+        for dim_key, meta in RIAT_DIMENSIONS.items()
+        for k in ("PT", "EN")
+    }
+    if isinstance(raw_items, list):
+        for item in raw_items:
+            if not isinstance(item, dict):
+                continue
+            raw_name = str(item.get("dimension", "")).strip()
+            canonical = raw_name if raw_name in RIAT_DIMENSIONS else lookup_by_label.get(raw_name.lower())
+            if canonical:
+                try:
+                    sc = round(max(0.0, min(100.0, float(item.get("score", 0)))), 1)
+                except (TypeError, ValueError):
+                    sc = 0.0
+                by_key[canonical] = {
+                    "dimension": canonical,
+                    "score": sc,
+                    "evidence": str(item.get("evidence", "")).strip(),
+                    "gap": str(item.get("gap", "")).strip(),
+                }
+    normalized = []
+    for dim_key in RIAT_DIMENSIONS:
+        if dim_key in by_key:
+            normalized.append(by_key[dim_key])
+        else:
+            normalized.append({
+                "dimension": dim_key,
+                "score": 0.0,
+                "evidence": "Not explicitly addressed in the proposal." if is_en else "Nao abordado explicitamente na candidatura.",
+                "gap": "Include concrete evidence for this RIAT dimension." if is_en else "Incluir evidencias concretas para esta dimensao RIAT.",
+            })
+    return normalized
+
+
 def analyze_proposal_against_call(
     company: dict[str, Any],
-    call_part: dict[str, Any],
+    call_part: dict[str, Any] | None,
     proposal_part: dict[str, Any],
     riat_part: dict[str, Any] | None = None,
     call_preview: str = "",
     proposal_preview: str = "",
     lang: str = "PT",
 ) -> tuple[dict[str, Any], str, str | None]:
-    """Cruza o Edital do concurso, a Candidatura e (opcionalmente) o RIAT do INESC TEC via Gemini."""
+    """Analisa a Candidatura face ao Edital (opcional) e às 16 dimensões RIAT via Gemini."""
+    has_call = call_part is not None
     if not is_gemini_configured():
-        return _fallback_analysis(call_preview, proposal_preview, lang), "fallback", None
+        return _fallback_analysis(call_preview, proposal_preview, lang, has_call=has_call), "fallback", None
 
-    lang_name = "English" if lang == "EN" else "Portugues de Portugal"
+    is_en = lang == "EN"
+    lang_name = "English" if is_en else "Portugues de Portugal"
     comp_ctx = (
         f"Candidato: {company.get('name', '')} | NIF: {company.get('nif', '')} | "
         f"Setor: {company.get('sector', '') or 'N/D'} | CAE: {company.get('cae', '') or 'N/D'}"
     )
 
+    riat_keys_str = ", ".join(RIAT_DIMENSIONS.keys())
+    if has_call:
+        docs_desc = (
+            "You will receive:\n"
+            "1. DOCUMENT 1: The Funding Call / Tender Notice (Edital / Aviso do Concurso).\n"
+            "2. DOCUMENT 2: The Candidate's Proposal / Application (Candidatura).\n"
+            "3. DOCUMENT 3 (optional): The INESC TEC RIAT maturity assessment output.\n\n"
+            "TASK:\n"
+            "First, inspect Document 1 carefully to check whether it explicitly specifies official merit/evaluation criteria.\n"
+            "A) Official Funding Call Evaluation:\n"
+            "   - If Document 1 EXPLICITLY defines official merit/evaluation criteria, evaluate the Proposal against EVERY one of those criteria in `criteria_evaluation`.\n"
+            "   - If Document 1 does NOT specify explicit evaluation criteria, you MUST return `criteria_evaluation` as an empty list `[]` (DO NOT invent generic criteria!).\n"
+            "   - Populate `eligibility_checks` ONLY with explicit mandatory eligibility requirements found in Document 1 (or `[]` if none are stated).\n"
+            "B) 16 RIAT Dimensions Evaluation (ALWAYS REQUIRED):\n"
+            f"   - Score the Proposal across ALL 16 Responsible Innovation (RIAT) dimensions ({riat_keys_str}), identifying explicit evidence and concrete gaps for each.\n"
+            "   - If `criteria_evaluation` is empty (because Document 1 does not specify evaluation criteria), base `overall_score` and `recommendations` exclusively on the 16 RIAT dimensions.\n"
+            "Do NOT include UN SDGs. Cite specific gaps or sections and give actionable improvement recommendations to maximize approval chances.\n\n"
+        )
+    else:
+        docs_desc = (
+            "You will receive:\n"
+            "1. DOCUMENT 1: The Candidate's Proposal / Application (Candidatura). (NO Funding Call / Tender Notice was provided.)\n"
+            "2. DOCUMENT 2 (optional): The INESC TEC RIAT maturity assessment output.\n\n"
+            "TASK:\n"
+            "Because NO Funding Call / Tender Notice was uploaded, evaluate the Proposal EXCLUSIVELY using the 16 RIAT Dimensions:\n"
+            f"- Score the Proposal across ALL 16 Responsible Innovation (RIAT) dimensions ({riat_keys_str}), identifying explicit evidence and concrete gaps for each.\n"
+            "- You MUST return `criteria_evaluation` as an empty list `[]` and `eligibility_checks` as an empty list `[]` (DO NOT invent call criteria).\n"
+            "- Base `overall_score`, `approval_outlook`, `strengths`, `risks`, and `recommendations` on the 16 RIAT dimensions and proposal readiness.\n"
+            "Do NOT include UN SDGs. Cite specific gaps or proposal sections and give actionable improvement recommendations.\n\n"
+        )
+
     instructions = (
         f"You are an expert European and Portuguese funding evaluator (Horizon Europe, Portugal 2030, PRR, INESC TEC RIAT). "
         f"Write ALL output text strictly in {lang_name}. Do NOT use any emojis or icon symbols.\n\n"
         f"COMPANY CONTEXT:\n{comp_ctx}\n\n"
-        f"You will receive:\n"
-        f"1. DOCUMENT 1: The Funding Call / Tender Notice (Edital / Aviso do Concurso).\n"
-        f"2. DOCUMENT 2: The Candidate's Proposal / Application (Candidatura).\n"
-        f"3. DOCUMENT 3 (optional): The INESC TEC RIAT maturity assessment output.\n\n"
-        f"TASK:\n"
-        f"Perform a rigorous gap and compliance analysis comparing the Proposal against EVERY requirement, "
-        f"eligibility rule, and evaluation/merit criterion specified in the Funding Call (and RIAT output if provided). "
-        f"Be concrete, cite specific gaps or sections, and give actionable improvement recommendations to maximize approval chances.\n\n"
+        f"{docs_desc}"
         f"Return STRICT JSON with this exact schema:\n"
         "{\n"
         '  "call_summary": {\n'
-        '    "call_name": "Official name/code of the call extracted from Document 1",\n'
-        '    "funding_entity": "Funding authority / program",\n'
-        '    "key_focus": "1-2 sentences summarizing what the call prioritizes"\n'
+        '    "call_name": "Official name/code of the call extracted from Document 1, or N/D if no call was provided",\n'
+        '    "funding_entity": "Funding authority / program, or N/D",\n'
+        '    "key_focus": "1-2 sentences summarizing the call priorities or the RIAT evaluation focus"\n'
         "  },\n"
-        '  "overall_score": 0 to 100 (integer/float estimating current alignment and success probability),\n'
-        '  "approval_outlook": "2-3 concise sentences summarizing approval readiness and main blockers",\n'
+        '  "overall_score": 0 to 100 (integer/float estimating current alignment and readiness),\n'
+        '  "approval_outlook": "2-3 concise sentences summarizing readiness and main blockers",\n'
         '  "eligibility_checks": [\n'
         '    {"requirement": "Mandatory requirement from the call", "status": "cumprido" | "parcial" | "em_falta", "note": "Short justification"}\n'
         "  ],\n"
         '  "criteria_evaluation": [\n'
-        '    {"criterion": "Merit/evaluation criterion from the call", "weight": "e.g. 30% or N/D", "score": 0 to 100, "evidence": "What the proposal already shows", "gap": "What is missing or weak"}\n'
+        '    {"criterion": "Official merit/evaluation criterion from Document 1", "weight": "e.g. 30% or N/D", "score": 0 to 100, "evidence": "What the proposal already shows", "gap": "What is missing or weak"}\n'
+        "  ],\n"
+        '  "riat_dimensions": [\n'
+        '    {"dimension": "Exact English key from the 16 RIAT dimensions list", "score": 0 to 100, "evidence": "Short evidence found in proposal/RIAT", "gap": "Short gap or empty string if >= 80"}\n'
         "  ],\n"
         '  "strengths": ["Concrete strength 1", "Concrete strength 2"],\n'
         '  "risks": ["Concrete rejection/penalty risk 1", "Concrete risk 2"],\n'
         '  "recommendations": [\n'
-        '    {"priority": "alta" | "media" | "baixa", "criterion": "Related criterion", "section": "Proposal section to edit", "issue": "Exact weakness found", "suggestion": "Actionable improvement or text to add"}\n'
+        '    {"priority": "alta" | "media" | "baixa", "criterion": "Related call criterion or RIAT dimension", "section": "Proposal section to edit", "issue": "Exact weakness found", "suggestion": "Actionable improvement or text to add"}\n'
         "  ]\n"
         "}"
     )
 
-    parts: list[dict[str, Any]] = [
-        {"text": instructions},
-        {"text": "--- DOCUMENT 1: EDITAL / AVISO DO CONCURSO ---"},
-        call_part,
-        {"text": "--- DOCUMENT 2: CANDIDATURA / PROPOSTA ---"},
-        proposal_part,
-    ]
-    if riat_part is not None:
-        parts.append({"text": "--- DOCUMENT 3: RESULTADOS DO QUESTIONARIO RIAT (INESC TEC) ---"})
-        parts.append(riat_part)
+    parts: list[dict[str, Any]] = [{"text": instructions}]
+    if has_call and call_part is not None:
+        parts.append({"text": "--- DOCUMENT 1: EDITAL / AVISO DO CONCURSO ---"})
+        parts.append(call_part)
+        parts.append({"text": "--- DOCUMENT 2: CANDIDATURA / PROPOSTA ---"})
+        parts.append(proposal_part)
+        if riat_part is not None:
+            parts.append({"text": "--- DOCUMENT 3: RESULTADOS DO QUESTIONARIO RIAT (INESC TEC) ---"})
+            parts.append(riat_part)
+    else:
+        parts.append({"text": "--- DOCUMENT 1: CANDIDATURA / PROPOSTA ---"})
+        parts.append(proposal_part)
+        if riat_part is not None:
+            parts.append({"text": "--- DOCUMENT 2: RESULTADOS DO QUESTIONARIO RIAT (INESC TEC) ---"})
+            parts.append(riat_part)
 
     try:
-        parsed = _call_gemini_multimodal_json(parts, timeout=75)
+        parsed = _call_gemini_multimodal_json(parts, timeout=85)
         overall = float(parsed.get("overall_score", 50.0))
         parsed["overall_score"] = round(max(0.0, min(100.0, overall)), 1)
         parsed.setdefault("call_summary", {})
         parsed.setdefault("approval_outlook", "")
         parsed.setdefault("eligibility_checks", [])
         parsed.setdefault("criteria_evaluation", [])
+        parsed["riat_dimensions"] = _normalize_riat_dimensions(parsed.get("riat_dimensions"), lang)
         parsed.setdefault("strengths", [])
         parsed.setdefault("risks", [])
         parsed.setdefault("recommendations", [])
+
+        if not has_call:
+            parsed["evaluation_mode"] = "riat_only"
+            parsed["criteria_evaluation"] = []
+            parsed["eligibility_checks"] = []
+            parsed["call_summary"] = {
+                "call_name": "No funding call provided (RIAT Evaluation)" if is_en else "Sem edital submetido (Avaliacao RIAT)",
+                "funding_entity": "N/D",
+                "key_focus": (
+                    "Evaluation performed exclusively against the 16 RIAT dimensions."
+                    if is_en
+                    else "Avaliacao realizada exclusivamente segundo as 16 dimensoes RIAT."
+                ),
+            }
+        elif not parsed["criteria_evaluation"]:
+            parsed["evaluation_mode"] = "riat_only_no_call_criteria"
+        else:
+            parsed["evaluation_mode"] = "call_and_riat"
+
         return parsed, "gemini", None
     except Exception as exc:
-        return _fallback_analysis(call_preview, proposal_preview, lang), "fallback", str(exc)
+        return _fallback_analysis(call_preview, proposal_preview, lang, has_call=has_call), "fallback", str(exc)
 
 
 # --- EXEMPLO DE DEMONSTRAÇÃO (EDITAL + CANDIDATURA + RIAT) ---
@@ -816,10 +1017,11 @@ def generate_analysis_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
 
     # 2. Critérios de Avaliação do Edital
     criteria = res.get("criteria_evaluation") or []
+    eval_mode = res.get("evaluation_mode") or ("call_and_riat" if criteria else "riat_only")
+    pdf.ensure_space(34)
+    pdf.text(pdf.MARGIN, pdf.y, "2. Evaluation by Official Call Criteria" if is_en else "2. Avaliação por Critérios Oficiais do Edital", size=12, bold=True, rgb=navy)
+    pdf.y -= 18
     if criteria:
-        pdf.ensure_space(34)
-        pdf.text(pdf.MARGIN, pdf.y, "2. Evaluation by Call Criteria" if is_en else "2. Avaliação por Critérios do Edital", size=12, bold=True, rgb=navy)
-        pdf.y -= 18
         for item in criteria:
             pdf.ensure_space(28)
             score = max(0.0, min(100.0, float(item.get("score", 0))))
@@ -836,11 +1038,50 @@ def generate_analysis_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
             if item.get("gap"):
                 pdf.wrapped_text(pdf.MARGIN + 8, f"Gap: {item['gap']}", width_chars=86, size=8.4, leading=11.0, rgb=muted)
             pdf.y -= 3
+    else:
+        if eval_mode == "riat_only_no_call_criteria":
+            no_crit_msg = (
+                "The uploaded funding call does not specify official evaluation criteria. Evaluation was performed exclusively against the 16 RIAT Dimensions."
+                if is_en
+                else "O edital submetido nao especifica criterios oficiais de avaliacao. A avaliacao foi efetuada exclusivamente segundo as 16 Dimensoes RIAT."
+            )
+        else:
+            no_crit_msg = (
+                "No funding call was uploaded. Evaluation was performed exclusively against the 16 RIAT Dimensions."
+                if is_en
+                else "Nao foi submetido nenhum edital. A avaliacao foi efetuada exclusivamente segundo as 16 Dimensoes RIAT."
+            )
+        pdf.wrapped_text(pdf.MARGIN, no_crit_msg, width_chars=90, size=9.0, leading=12.5, rgb=muted)
+        pdf.y -= 6
 
-    # 3. Plano de Melhoria Prioritário
+    # 3. Avaliação das 16 Dimensões RIAT
+    riat_dims = res.get("riat_dimensions") or []
+    if riat_dims:
+        pdf.ensure_space(36)
+        pdf.text(pdf.MARGIN, pdf.y, "3. Evaluation of the 16 RIAT Dimensions" if is_en else "3. Avaliação das 16 Dimensões RIAT", size=12, bold=True, rgb=navy)
+        pdf.y -= 18
+        lang_key = "EN" if is_en else "PT"
+        for item in riat_dims:
+            pdf.ensure_space(16)
+            dim_key = str(item.get("dimension", ""))
+            dim_meta = RIAT_DIMENSIONS.get(dim_key)
+            dim_lbl = f"{dim_meta['code']} {dim_meta['label'][lang_key]}" if dim_meta else dim_key
+            score = max(0.0, min(100.0, float(item.get("score", 0))))
+            bar_x = pdf.MARGIN + 185
+            bar_w = 235.0
+            fill_w = bar_w * (score / 100.0)
+            bar_rgb = lvl_colors["high"] if score >= 75 else (lvl_colors["mid"] if score >= 50 else lvl_colors["low"])
+            pdf.text(pdf.MARGIN, pdf.y, dim_lbl[:32], size=8.8, bold=True, rgb=ink)
+            pdf.rect(bar_x, pdf.y - 1, bar_w, 7, fill_rgb=(0.91, 0.93, 0.95), stroke_rgb=border, line_w=0.4)
+            pdf.rect(bar_x, pdf.y - 1, fill_w, 7, fill_rgb=bar_rgb)
+            pdf.text(bar_x + bar_w + 10, pdf.y, f"{score:.0f}%", size=8.8, bold=True, rgb=ink)
+            pdf.y -= 14
+        pdf.y -= 6
+
+    # 4. Plano de Melhoria Prioritário
     recs = res.get("recommendations") or []
     pdf.ensure_space(34)
-    pdf.text(pdf.MARGIN, pdf.y, "3. Priority Improvement Plan" if is_en else "3. Plano de Melhoria Prioritário", size=12, bold=True, rgb=navy)
+    pdf.text(pdf.MARGIN, pdf.y, "4. Priority Improvement Plan" if is_en else "4. Plano de Melhoria Prioritário", size=12, bold=True, rgb=navy)
     pdf.y -= 16
     for rec in recs:
         prio = str(rec.get("priority", "media")).upper()
@@ -855,12 +1096,12 @@ def generate_analysis_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
             pdf.wrapped_text(pdf.MARGIN + 10, f"Sugestao: {rec['suggestion']}" if not is_en else f"Suggestion: {rec['suggestion']}", width_chars=86, size=8.8, leading=11.5, rgb=muted)
         pdf.y -= 4
 
-    # 4. Pontos Fortes e Riscos
+    # 5. Pontos Fortes e Riscos
     strengths = res.get("strengths") or []
     risks = res.get("risks") or []
     if strengths or risks:
         pdf.ensure_space(34)
-        pdf.text(pdf.MARGIN, pdf.y, "4. Strengths & Key Risks" if is_en else "4. Pontos Fortes e Principais Riscos", size=12, bold=True, rgb=navy)
+        pdf.text(pdf.MARGIN, pdf.y, "5. Strengths & Key Risks" if is_en else "5. Pontos Fortes e Principais Riscos", size=12, bold=True, rgb=navy)
         pdf.y -= 15
         for s in strengths:
             pdf.wrapped_text(pdf.MARGIN + 8, f"+ {s}", width_chars=88, size=8.8, leading=11.5, rgb=lvl_colors["high"])

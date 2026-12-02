@@ -104,8 +104,8 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "btn_load_demo": "Carregar exemplo de demonstração (COMPETE 2030 + BioPlast)",
         "demo_loaded_msg": "Exemplo de demonstração carregado! Clique em 'Analisar Candidatura com IA' abaixo para testar.",
         "lbl_analysis_title": "Título da análise / projeto",
-        "card_call_title": "1. Edital / Aviso do Concurso (Obrigatório)",
-        "card_call_sub": "Carregue o ficheiro oficial do concurso ou cole os requisitos e critérios de avaliação.",
+        "card_call_title": "1. Edital / Aviso do Concurso (Opcional)",
+        "card_call_sub": "Opcional: carregue o ficheiro do concurso ou cole os critérios. Se omitido ou sem critérios definidos, a avaliação é feita pelas 16 Dimensões RIAT.",
         "lbl_call_file": "Ficheiro do Edital (PDF, DOCX, TXT)",
         "lbl_call_text": "Ou cole o texto do Edital",
         "card_prop_title": "2. Candidatura / Proposta (Obrigatório)",
@@ -117,8 +117,8 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "lbl_riat_file": "Ficheiro de resultados RIAT (PDF, DOCX, TXT)",
         "lbl_riat_text": "Ou cole o resumo do RIAT",
         "btn_run_analysis": "Analisar Candidatura com IA",
-        "err_missing_docs": "Forneça tanto o Edital do Concurso como a Candidatura (ficheiro ou texto).",
-        "spinner_analyzing": "A analisar o Edital e a Candidatura com IA (pode demorar 15 a 30 segundos em PDFs extensos)...",
+        "err_missing_docs": "Forneça pelo menos a Candidatura / Proposta (ficheiro ou texto). O Edital do Concurso é opcional.",
+        "spinner_analyzing": "A analisar a documentação com IA (pode demorar 15 a 30 segundos em PDFs extensos)...",
         # Relatórios
         "rep_eyebrow": "Relatórios e Histórico SQL",
         "rep_title": "Relatório de Análise e Recomendações de Melhoria",
@@ -144,9 +144,15 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "status_cumprido": "Cumprido",
         "status_parcial": "Parcial",
         "status_em_falta": "Em falta",
-        "crit_heading": "Avaliação por Critérios do Edital",
+        "crit_heading": "Avaliação por Critérios Oficiais do Edital",
         "crit_evidence": "Evidência encontrada:",
         "crit_gap": "Lacuna detetada:",
+        "riat_heading": "Avaliação das 16 Dimensões RIAT (Inovação Responsável)",
+        "riat_avg_lbl": "Média RIAT",
+        "riat_benchmark": "Referência (75%)",
+        "riat_details_exp": "Ver evidências e lacunas detalhadas das 16 dimensões RIAT",
+        "mode_riat_only_no_call": "Nenhum edital foi carregado. A análise foi efetuada exclusivamente segundo as 16 Dimensões RIAT.",
+        "mode_riat_only_no_criteria": "O edital submetido não especifica critérios oficiais de avaliação. A análise foi efetuada exclusivamente segundo as 16 Dimensões RIAT.",
         "recs_heading": "Plano de Melhoria Prioritário",
         "prio_alta": "Alta",
         "prio_media": "Média",
@@ -272,8 +278,8 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "btn_load_demo": "Load demonstration sample (COMPETE 2030 + BioPlast)",
         "demo_loaded_msg": "Demonstration sample loaded! Click 'Analyze Proposal with AI' below to run.",
         "lbl_analysis_title": "Analysis / project title",
-        "card_call_title": "1. Funding Call / Tender Notice (Required)",
-        "card_call_sub": "Upload the official call file or paste its eligibility rules and merit criteria.",
+        "card_call_title": "1. Funding Call / Tender Notice (Optional)",
+        "card_call_sub": "Optional: upload the official call file or paste its criteria. If omitted or without explicit criteria, evaluation uses the 16 RIAT Dimensions.",
         "lbl_call_file": "Funding Call file (PDF, DOCX, TXT)",
         "lbl_call_text": "Or paste Funding Call text",
         "card_prop_title": "2. Candidate Proposal / Application (Required)",
@@ -285,8 +291,8 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "lbl_riat_file": "RIAT results file (PDF, DOCX, TXT)",
         "lbl_riat_text": "Or paste RIAT summary",
         "btn_run_analysis": "Analyze Proposal with AI",
-        "err_missing_docs": "Please provide both the Funding Call and the Proposal (file upload or pasted text).",
-        "spinner_analyzing": "Analyzing Funding Call and Proposal with AI (may take 15-30 seconds for large PDFs)...",
+        "err_missing_docs": "Please provide at least the Proposal / Application (file upload or pasted text). The Funding Call is optional.",
+        "spinner_analyzing": "Analyzing submitted documents with AI (may take 15-30 seconds for large PDFs)...",
         # Reports
         "rep_eyebrow": "Reports and SQL History",
         "rep_title": "Analysis Report and Improvement Recommendations",
@@ -312,9 +318,15 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "status_cumprido": "Compliant",
         "status_parcial": "Partial",
         "status_em_falta": "Missing",
-        "crit_heading": "Evaluation by Funding Call Criteria",
+        "crit_heading": "Evaluation by Official Funding Call Criteria",
         "crit_evidence": "Evidence found:",
         "crit_gap": "Detected gap:",
+        "riat_heading": "Evaluation of the 16 RIAT Dimensions (Responsible Innovation)",
+        "riat_avg_lbl": "RIAT Average",
+        "riat_benchmark": "Benchmark (75%)",
+        "riat_details_exp": "View detailed evidence and gaps for all 16 RIAT dimensions",
+        "mode_riat_only_no_call": "No funding call was uploaded. Evaluation was performed exclusively against the 16 RIAT Dimensions.",
+        "mode_riat_only_no_criteria": "The uploaded funding call does not specify official evaluation criteria. Evaluation was performed exclusively against the 16 RIAT Dimensions.",
         "recs_heading": "Priority Improvement Plan",
         "prio_alta": "High",
         "prio_media": "Medium",
@@ -848,7 +860,7 @@ def _render_analyze_page(lang: str, t: dict[str, Any], active_company: dict[str,
                 st.error(str(err))
                 return
 
-            if call_part is None or prop_part is None:
+            if prop_part is None:
                 st.error(t["err_missing_docs"])
                 return
 
@@ -865,12 +877,23 @@ def _render_analyze_page(lang: str, t: dict[str, Any], active_company: dict[str,
             if err_msg:
                 st.warning(f"Gemini fallback: {err_msg}")
 
+            call_label = (
+                call_file.name
+                if call_file
+                else (("Texto colado" if lang == "PT" else "Pasted text") if call_text.strip() else "")
+            )
+            prop_label = prop_file.name if prop_file else ("Texto colado" if lang == "PT" else "Pasted text")
+            riat_label = (
+                riat_file.name
+                if riat_file
+                else (("Texto colado" if lang == "PT" else "Pasted text") if riat_text.strip() else "")
+            )
             saved = backend.save_analysis(
                 active_company["id"],
                 title,
-                call_file.name if call_file else ("Texto colado" if lang == "PT" else "Pasted text"),
-                prop_file.name if prop_file else ("Texto colado" if lang == "PT" else "Pasted text"),
-                riat_file.name if riat_file else ("Texto colado" if riat_text.strip() else ""),
+                call_label,
+                prop_label,
+                riat_label,
                 res,
                 ai_mode=ai_mode,
             )
@@ -945,6 +968,59 @@ def _build_criteria_chart(criteria: list[dict[str, Any]], theme: str) -> go.Figu
     return fig
 
 
+def _build_riat_radar_chart(riat_dims: list[dict[str, Any]], lang: str, theme: str, t: dict[str, Any]) -> go.Figure:
+    """Constrói o gráfico radar completo das 16 dimensões RIAT (0-100%)."""
+    labels = []
+    scores = []
+    for item in riat_dims:
+        dim_key = str(item.get("dimension", ""))
+        meta = backend.RIAT_DIMENSIONS.get(dim_key)
+        labels.append(meta["label"][lang] if meta else dim_key)
+        scores.append(max(0.0, min(100.0, float(item.get("score", 0)))))
+
+    is_dark = theme == "dark"
+    font_col = "#dce6f0" if is_dark else "#212529"
+    grid_col = "#243b53" if is_dark else "#dee2e6"
+    bench_col = "#5ec4ea" if is_dark else "#002d46"
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatterpolar(
+            r=[75] * (len(labels) + 1),
+            theta=labels + [labels[0]],
+            fill=None,
+            name=t["riat_benchmark"],
+            line=dict(color=bench_col, dash="dash", width=1.4),
+        )
+    )
+    fig.add_trace(
+        go.Scatterpolar(
+            r=scores + [scores[0]],
+            theta=labels + [labels[0]],
+            fill="toself",
+            name="RIAT",
+            fillcolor="rgba(0, 139, 190, 0.22)",
+            line=dict(color="#008bbe", width=2.4),
+            marker=dict(size=5, color="#008bbe"),
+        )
+    )
+    fig.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="Inter, sans-serif", color=font_col, size=11),
+        polar=dict(
+            bgcolor="rgba(18,34,50,0.6)" if is_dark else "rgba(248,249,250,0.7)",
+            radialaxis=dict(visible=True, range=[0, 100], tickvals=[25, 50, 75, 100], gridcolor=grid_col),
+            angularaxis=dict(gridcolor=grid_col),
+        ),
+        showlegend=True,
+        legend=dict(orientation="h", yanchor="bottom", y=-0.16, xanchor="center", x=0.5, font=dict(color=font_col)),
+        margin=dict(l=55, r=55, t=25, b=50),
+        height=460,
+    )
+    return fig
+
+
 def _render_reports_page(
     logo_light_uri: str,
     lang: str,
@@ -996,9 +1072,8 @@ def _render_reports_page(
                 unsafe_allow_html=True,
             )
         with top_r:
-            docs_str = f"{analysis['call_filename']} + {analysis['proposal_filename']}"
-            if analysis["riat_filename"]:
-                docs_str += f" + {analysis['riat_filename']}"
+            doc_parts = [d for d in (analysis["call_filename"], analysis["proposal_filename"], analysis["riat_filename"]) if d]
+            docs_str = " + ".join(doc_parts) if doc_parts else "N/D"
             engine_lbl = "Gemini API" if analysis.get("ai_mode") == "gemini" else ("Modo Local" if lang == "PT" else "Local Fallback")
             st.markdown(
                 f"""
@@ -1032,12 +1107,94 @@ def _render_reports_page(
             unsafe_allow_html=True,
         )
 
-        c_left, c_right = st.columns([1.1, 1], gap="large")
-        with c_left:
-            criteria = res.get("criteria_evaluation") or []
+        criteria = res.get("criteria_evaluation") or []
+        elig = res.get("eligibility_checks") or []
+        riat_dims = res.get("riat_dimensions") or []
+        eval_mode = res.get("evaluation_mode") or ("call_and_riat" if criteria else "riat_only")
+
+        def _render_riat_section() -> None:
+            if not riat_dims:
+                return
             with st.container(border=True):
-                st.markdown(f"### {t['crit_heading']}")
-                if criteria:
+                riat_avg = sum(float(x.get("score", 0)) for x in riat_dims) / len(riat_dims)
+                st.markdown(f"### {t['riat_heading']} — {t['riat_avg_lbl']}: {riat_avg:.1f}%")
+                r_chart_col, r_bars_col = st.columns([1.15, 1], gap="large")
+                with r_chart_col:
+                    st.plotly_chart(_build_riat_radar_chart(riat_dims, lang, theme, t), width="stretch")
+                with r_bars_col:
+                    for item in riat_dims:
+                        dim_key = str(item.get("dimension", ""))
+                        meta = backend.RIAT_DIMENSIONS.get(dim_key)
+                        lbl = f"{meta['code']} {meta['label'][lang]}" if meta else dim_key
+                        sc = max(0.0, min(100.0, float(item.get("score", 0))))
+                        bcol = "#198754" if sc >= 75 else ("#e6a700" if sc >= 50 else "#dc3545")
+                        st.markdown(
+                            f'<div class="bar-row"><span class="bar-name">{html.escape(lbl)}</span>'
+                            f'<div class="bar-track"><div class="bar-fill" style="width:{sc:.1f}%; background:{bcol};"></div></div>'
+                            f'<span class="bar-val">{sc:.0f}%</span></div>',
+                            unsafe_allow_html=True,
+                        )
+                with st.expander(t["riat_details_exp"], expanded=False):
+                    for item in riat_dims:
+                        dim_key = str(item.get("dimension", ""))
+                        meta = backend.RIAT_DIMENSIONS.get(dim_key)
+                        lbl = f"{meta['code']} — {meta['label'][lang]}" if meta else dim_key
+                        sc = float(item.get("score", 0))
+                        st.markdown(f"**{lbl} ({sc:.0f}%)**")
+                        if item.get("evidence"):
+                            st.caption(f"{t['crit_evidence']} {item['evidence']}")
+                        if item.get("gap"):
+                            st.caption(f"{t['crit_gap']} {item['gap']}")
+
+        if not criteria:
+            mode_msg = (
+                t["mode_riat_only_no_criteria"]
+                if eval_mode == "riat_only_no_call_criteria"
+                else t["mode_riat_only_no_call"]
+            )
+            st.info(mode_msg)
+            _render_riat_section()
+            st.write("")
+            c_left, c_right = st.columns([1.15, 1], gap="large")
+            with c_left:
+                with st.container(border=True):
+                    st.markdown(f"### {t['recs_heading']}")
+                    recs = res.get("recommendations") or []
+                    for idx, rec in enumerate(recs, start=1):
+                        pr = str(rec.get("priority", "media")).lower()
+                        pr_lbl = t.get(f"prio_{pr}", t["prio_media"])
+                        with st.expander(f"[{pr_lbl.upper()}] {rec.get('criterion', '')} — {rec.get('section', '')}", expanded=(idx <= 2)):
+                            st.write(f"**{t['rec_section']}** {rec.get('section', '')}")
+                            st.write(f"**{t['rec_issue']}** {rec.get('issue', '')}")
+                            st.write(f"**{t['rec_suggestion']}** {rec.get('suggestion', '')}")
+            with c_right:
+                if elig:
+                    with st.container(border=True):
+                        st.markdown(f"### {t['elig_heading']}")
+                        rows = []
+                        for e in elig:
+                            st_raw = str(e.get("status", "parcial")).lower()
+                            cls = "st-ok" if st_raw == "cumprido" else ("st-err" if st_raw == "em_falta" else "st-warn")
+                            lbl = t.get(f"status_{st_raw}", t["status_parcial"])
+                            rows.append(
+                                f'<li><span class="status-pill {cls}">{lbl}</span>'
+                                f'<div><strong>{html.escape(str(e.get("requirement", "")))}</strong><br>'
+                                f'<span class="small muted">{html.escape(str(e.get("note", "")))}</span></div></li>'
+                            )
+                        st.markdown(f'<ul class="elig-list">{"".join(rows)}</ul>', unsafe_allow_html=True)
+                    st.write("")
+                with st.container(border=True):
+                    st.markdown(f"#### {t['strengths_heading']}")
+                    for s in (res.get("strengths") or []):
+                        st.markdown(f'<div class="strength-item">{html.escape(str(s))}</div>', unsafe_allow_html=True)
+                    st.markdown(f"#### {t['risks_heading']}")
+                    for r in (res.get("risks") or []):
+                        st.markdown(f'<div class="risk-item">{html.escape(str(r))}</div>', unsafe_allow_html=True)
+        else:
+            c_left, c_right = st.columns([1.1, 1], gap="large")
+            with c_left:
+                with st.container(border=True):
+                    st.markdown(f"### {t['crit_heading']}")
                     st.plotly_chart(_build_criteria_chart(criteria, theme), width="stretch")
                     for item in criteria:
                         sc = max(0.0, min(100.0, float(item.get("score", 0))))
@@ -1054,43 +1211,46 @@ def _render_reports_page(
                         if item.get("gap"):
                             st.caption(f"{t['crit_gap']} {item['gap']}")
 
-            elig = res.get("eligibility_checks") or []
-            if elig:
+                if elig:
+                    st.write("")
+                    with st.container(border=True):
+                        st.markdown(f"### {t['elig_heading']}")
+                        rows = []
+                        for e in elig:
+                            st_raw = str(e.get("status", "parcial")).lower()
+                            cls = "st-ok" if st_raw == "cumprido" else ("st-err" if st_raw == "em_falta" else "st-warn")
+                            lbl = t.get(f"status_{st_raw}", t["status_parcial"])
+                            rows.append(
+                                f'<li><span class="status-pill {cls}">{lbl}</span>'
+                                f'<div><strong>{html.escape(str(e.get("requirement", "")))}</strong><br>'
+                                f'<span class="small muted">{html.escape(str(e.get("note", "")))}</span></div></li>'
+                            )
+                        st.markdown(f'<ul class="elig-list">{"".join(rows)}</ul>', unsafe_allow_html=True)
+
+            with c_right:
+                with st.container(border=True):
+                    st.markdown(f"### {t['recs_heading']}")
+                    recs = res.get("recommendations") or []
+                    for idx, rec in enumerate(recs, start=1):
+                        pr = str(rec.get("priority", "media")).lower()
+                        pr_lbl = t.get(f"prio_{pr}", t["prio_media"])
+                        with st.expander(f"[{pr_lbl.upper()}] {rec.get('criterion', '')} — {rec.get('section', '')}", expanded=(idx <= 2)):
+                            st.write(f"**{t['rec_section']}** {rec.get('section', '')}")
+                            st.write(f"**{t['rec_issue']}** {rec.get('issue', '')}")
+                            st.write(f"**{t['rec_suggestion']}** {rec.get('suggestion', '')}")
+
                 st.write("")
                 with st.container(border=True):
-                    st.markdown(f"### {t['elig_heading']}")
-                    rows = []
-                    for e in elig:
-                        st_raw = str(e.get("status", "parcial")).lower()
-                        cls = "st-ok" if st_raw == "cumprido" else ("st-err" if st_raw == "em_falta" else "st-warn")
-                        lbl = t.get(f"status_{st_raw}", t["status_parcial"])
-                        rows.append(
-                            f'<li><span class="status-pill {cls}">{lbl}</span>'
-                            f'<div><strong>{html.escape(str(e.get("requirement", "")))}</strong><br>'
-                            f'<span class="small muted">{html.escape(str(e.get("note", "")))}</span></div></li>'
-                        )
-                    st.markdown(f'<ul class="elig-list">{"".join(rows)}</ul>', unsafe_allow_html=True)
+                    st.markdown(f"#### {t['strengths_heading']}")
+                    for s in (res.get("strengths") or []):
+                        st.markdown(f'<div class="strength-item">{html.escape(str(s))}</div>', unsafe_allow_html=True)
+                    st.markdown(f"#### {t['risks_heading']}")
+                    for r in (res.get("risks") or []):
+                        st.markdown(f'<div class="risk-item">{html.escape(str(r))}</div>', unsafe_allow_html=True)
 
-        with c_right:
-            with st.container(border=True):
-                st.markdown(f"### {t['recs_heading']}")
-                recs = res.get("recommendations") or []
-                for idx, rec in enumerate(recs, start=1):
-                    pr = str(rec.get("priority", "media")).lower()
-                    pr_lbl = t.get(f"prio_{pr}", t["prio_media"])
-                    with st.expander(f"[{pr_lbl.upper()}] {rec.get('criterion', '')} — {rec.get('section', '')}", expanded=(idx <= 2)):
-                        st.write(f"**{t['rec_section']}** {rec.get('section', '')}")
-                        st.write(f"**{t['rec_issue']}** {rec.get('issue', '')}")
-                        st.write(f"**{t['rec_suggestion']}** {rec.get('suggestion', '')}")
-
-            st.write("")
-            with st.container(border=True):
-                st.markdown(f"#### {t['strengths_heading']}")
-                for s in (res.get("strengths") or []):
-                    st.markdown(f'<div class="strength-item">{html.escape(str(s))}</div>', unsafe_allow_html=True)
-                st.markdown(f"#### {t['risks_heading']}")
-                for r in (res.get("risks") or []):
-                    st.markdown(f'<div class="risk-item">{html.escape(str(r))}</div>', unsafe_allow_html=True)
+            if riat_dims:
+                st.write("")
+                _render_riat_section()
     else:
         st.info(t["rep_empty"])
         st.button(t["btn_back"], key="btn_reports_back", on_click=_set_page, args=("client",))
