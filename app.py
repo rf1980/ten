@@ -686,6 +686,7 @@ def _inject_styles(theme: str) -> None:
   --radius: 14px;
 }}
 .stApp {{ background: var(--bg); font-family: 'Inter', system-ui, sans-serif; color: var(--text); }}
+header[data-testid="stHeader"], [data-testid="stDecoration"] {{ display: none !important; height: 0 !important; }}
 .block-container {{ max-width: 1180px; padding-top: 1.15rem; padding-bottom: 2.5rem; }}
 h1, h2, h3, h4 {{ font-family: 'Space Grotesk', 'Inter', sans-serif !important; color: var(--ink); }}
 {dark_overrides}
@@ -873,7 +874,7 @@ def _render_home_page(logo_light_uri: str, t: dict[str, Any]) -> None:
         with st.container(border=True):
             st.markdown(
                 f'<div class="eyebrow">{t["home_what_eyebrow"]}</div><h2 class="section-title">{t["home_what_title"]}</h2>'
-                f'<p>{t["home_what_p1"]}</p><p>{t["home_what_p2"]}</p><p class="muted">{t["home_what_p3"]}</p>',
+                f'<p>{t["home_what_p1"]}</p><p>{t["home_what_p2"]}</p><p>{t["home_what_p3"]}</p>',
                 unsafe_allow_html=True,
             )
     with s_right:
