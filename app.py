@@ -1125,14 +1125,6 @@ def _render_client_page(t: dict[str, Any], active_company: dict[str, Any] | None
                     st.error(t["admin_pwd_err"])
 
 
-def _load_demo_docs() -> None:
-    """Preenche os campos de análise com o exemplo de demonstração (BioPlast + COMPETE 2030)."""
-    st.session_state.demo_loaded = True
-    st.session_state["an_title"] = "BioPlast-Circular (COMPETE 2030)"
-    st.session_state["txt_prop"] = backend.DEMO_PROPOSAL_TEXT
-    st.session_state["txt_call"] = backend.DEMO_CALL_TEXT
-
-
 def _render_analyze_page(lang: str, t: dict[str, Any], active_company: dict[str, Any]) -> None:
     st.markdown(
         f'<div class="section-head-inline"><div class="eyebrow">{t["an_eyebrow"]}</div>'
@@ -1144,10 +1136,6 @@ def _render_analyze_page(lang: str, t: dict[str, Any], active_company: dict[str,
         st.success(t["ai_ready_badge"])
     else:
         st.info(t["ai_fallback_badge"])
-
-    st.button(t["btn_load_demo"], key="btn_load_demo", on_click=_load_demo_docs)
-    if st.session_state.demo_loaded:
-        st.caption(t["demo_loaded_msg"])
 
     if "an_title" not in st.session_state:
         st.session_state["an_title"] = f"{active_company['name']} - Candidatura"
