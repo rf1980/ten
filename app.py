@@ -670,7 +670,10 @@ def _inject_styles(theme: str) -> None:
 .stApp hr {
   border-color: var(--border) !important;
 }
-.stApp [data-testid="stAlert"] { background-color: var(--surface) !important; border: 1px solid var(--border) !important; color: var(--ink) !important; }
+.stApp [data-testid="stAlert"], .stApp [data-testid="stAlert"] > div, .stApp [role="alert"] {
+  background-color: var(--surface-alt) !important; border-color: var(--border) !important; color: var(--ink) !important;
+}
+.stApp [data-testid="stAlert"] { border: 1px solid var(--border) !important; border-radius: 10px !important; }
 .stApp [data-testid="stAlert"] p, .stApp [data-testid="stAlert"] div { color: var(--ink) !important; }
 .stApp p, .stApp li, .stApp label, .stApp [data-testid="stWidgetLabel"] p { color: var(--text) !important; }
 .stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] p { color: var(--muted) !important; }
@@ -723,8 +726,8 @@ def _inject_styles(theme: str) -> None:
   --bg: #f8f9fa;
   --surface: #ffffff;
   --surface-alt: #f4f7fa;
-  --ok-bg: #e6f6ee;
-  --ok-fg: #146c43;
+  --ok-bg: #d6f2e3;
+  --ok-fg: #0f5132;
   --warn-bg: #fff5d6;
   --warn-fg: #9a6b00;
   --err-bg: #fde8ea;
@@ -830,6 +833,8 @@ h1, h2, h3, h4 {{ font-family: 'Space Grotesk', 'Inter', sans-serif !important; 
 .bar-val {{ font-weight: 700; text-align: right; color: var(--ink); }}
 .strength-item {{ padding: 10px 14px; border-left: 3px solid var(--success); background: var(--ok-bg); border-radius: 0 8px 8px 0; margin-bottom: 8px; font-size: 0.89rem; color: var(--ink); }}
 .risk-item {{ padding: 10px 14px; border-left: 3px solid var(--danger); background: var(--err-bg); border-radius: 0 8px 8px 0; margin-bottom: 8px; font-size: 0.89rem; color: var(--ink); }}
+.engine-banner-ok {{ padding: 12px 16px; border-radius: 10px; border: 1px solid var(--success); border-left: 5px solid var(--success); background: var(--ok-bg); color: var(--ok-fg); font-weight: 600; font-size: 0.92rem; margin-bottom: 14px; }}
+.engine-banner-info {{ padding: 12px 16px; border-radius: 10px; border: 1px solid var(--primary); border-left: 5px solid var(--primary); background: var(--primary-soft); color: var(--primary-dark); font-weight: 600; font-size: 0.92rem; margin-bottom: 14px; }}
 .site-footer {{ background: #0d141c; color: rgba(255,255,255,0.75); border-radius: 14px; padding: 24px 30px; margin-top: 2.25rem; font-size: 0.86rem; }}
 .footer-inner {{ display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }}
 .footer-brand {{ display: flex; align-items: center; gap: 12px; }}
@@ -1133,9 +1138,9 @@ def _render_analyze_page(lang: str, t: dict[str, Any], active_company: dict[str,
     )
 
     if backend.is_gemini_configured():
-        st.success(t["ai_ready_badge"])
+        st.markdown(f'<div class="engine-banner-ok">{html.escape(t["ai_ready_badge"])}</div>', unsafe_allow_html=True)
     else:
-        st.info(t["ai_fallback_badge"])
+        st.markdown(f'<div class="engine-banner-info">{html.escape(t["ai_fallback_badge"])}</div>', unsafe_allow_html=True)
 
     if "an_title" not in st.session_state:
         st.session_state["an_title"] = f"{active_company['name']} - Candidatura"
