@@ -34,40 +34,64 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "no_client_lbl": "Sem cliente selecionado",
         "btn_logout": "Terminar Sessão",
         "hero_tag": "RIAT Optimization Through Artificial Intelligence",
-        "hero_title_lead": "Otimize a sua candidatura com ",
-        "hero_title_accent": "Inteligência Artificial",
-        "hero_title_tail": " face ao edital do concurso",
+        "hero_title_lead": "Otimize a sua candidatura em ",
+        "hero_title_accent": "Inovação Responsável",
+        "hero_title_tail": " com Inteligência Artificial",
         "hero_desc": (
-            "Ferramenta complementar ao questionário RIAT do INESC TEC. "
-            "Submeta o edital do concurso e a sua candidatura (PDF, DOCX ou texto) para obter uma "
-            "análise rigorosa de elegibilidade, pontuação por critério, deteção de lacunas e "
-            "recomendações concretas de melhoria."
+            "Ferramenta complementar ao ecossistema RIAT do INESC TEC. "
+            "Submeta a sua candidatura (e opcionalmente o edital do concurso) em PDF, DOCX ou texto "
+            "para avaliar o alinhamento com as 16 Dimensões de Inovação Responsável, identificar lacunas "
+            "e receber recomendações substantivas de melhoria."
         ),
         "home_what_eyebrow": "Âmbito do RIATOTAI",
-        "home_what_title": "Da avaliação RIAT à otimização efetiva da candidatura",
+        "home_what_title": "Avaliação com foco em Inovação Responsável",
         "home_what_p1": (
-            "O INESC TEC já disponibiliza o questionário RIAT para avaliar a maturidade do candidato "
-            "e o cumprimento dos requisitos de inovação responsável. O RIATOTAI atua no passo decisivo "
-            "seguinte: cruza automaticamente o documento da candidatura com o edital/aviso do concurso "
-            "(e, opcionalmente, com o resultado do RIAT) através da Gemini API."
+            "O RIATOTAI facilita a análise de candidaturas através da Gemini API em modo multimodal, "
+            "com foco exclusivo na Inovação Responsável."
         ),
         "home_what_p2": (
-            "O objetivo é detetar requisitos em falta, riscos de exclusão e fragilidades face aos "
-            "critérios de mérito antes da submissão final, maximizando a probabilidade de aprovação."
+            "A análise do documento da candidatura e, opcionalmente, do Edital do Concurso permite obter "
+            "um relatório detalhado com recomendações concretas e um Plano de Melhoria Prioritário."
+        ),
+        "home_what_p3": (
+            "Quando o Edital do Concurso é submetido, o sistema identifica automaticamente os critérios "
+            "e requisitos obrigatórios relacionados com a Inovação Responsável e completa a avaliação "
+            "com as restantes dimensões RIAT."
         ),
         "home_benefits": [
-            ("Leitura direta de PDFs e DOCX", "Envia o edital do concurso e a candidatura diretamente para análise multimodal com IA, preservando tabelas e critérios."),
-            ("Verificação de elegibilidade", "Verifica automaticamente requisitos obrigatórios e eliminatórios definidos no aviso (ex.: DNSH, TRL, prazos, quotas)."),
-            ("Avaliação por critério de mérito", "Extrai os critérios do próprio edital, identifica evidências presentes e aponta exatamente o que falta reforçar."),
-            ("Plano de melhoria e exportação PDF", "Gera recomendações priorizadas por secção da candidatura, guarda o histórico em SQL e exporta em PDF."),
+            ("Validação automática de documentos", "Verifica no Passo 0 se os ficheiros carregados são efetivamente uma candidatura (e um edital), bloqueando documentos inválidos."),
+            ("Filtro estrito por Inovação Responsável", "Retém apenas critérios e requisitos obrigatórios do edital ligados ao RIAT, complementando sempre com as 16 dimensões."),
+            ("Diagnóstico e plano de melhoria", "Apresenta pontos fortes, fragilidades em Inovação Responsável e recomendações prioritárias focadas nos objetivos do projeto."),
+            ("Relatório executivo PDF e histórico SQL", "Exporta toda a análise (incluindo gráfico radar de 16 eixos) para PDF vetorial A4 e guarda o histórico por empresa."),
         ],
         "home_how_eyebrow": "Como funciona",
         "home_how_title": "Quatro passos para reforçar a candidatura",
         "home_steps": [
-            ("01", "Área de Cliente", "Aceda pelo NIF ou registe a empresa uma única vez para manter o histórico organizado em SQL."),
-            ("02", "Submeter Documentos", "Carregue o Edital do Concurso, a Candidatura e (opcionalmente) o output do RIAT do INESC TEC."),
-            ("03", "Análise Cruzada por IA", "O motor Gemini compara cada requisito e critério do edital com o texto real da proposta."),
-            ("04", "Melhorar e Exportar PDF", "Consulte a matriz de lacunas, aplique as sugestões de redação e descarregue o relatório PDF."),
+            ("01", "Área de Cliente", "Inicie sessão pelo NIF ou registe a empresa uma única vez para manter o histórico organizado em SQL."),
+            ("02", "Submeter Documentos", "Carregue a Candidatura (obrigatória) e, se aplicável, o Edital do Concurso (opcional) em PDF, DOCX ou texto."),
+            ("03", "Análise RIAT por IA", "A IA valida os documentos, mapeia critérios de inovação responsável do edital e avalia todas as 16 dimensões RIAT."),
+            ("04", "Melhorar e Exportar PDF", "Analise o radar de 16 eixos, o diagnóstico e o plano de melhoria prioritário, e descarregue o relatório PDF."),
+        ],
+        "home_dims_eyebrow": "Referencial INESC TEC",
+        "home_dims_title": "As 16 Dimensões de Inovação Responsável (RIAT)",
+        "home_dims_sub": "Todas as candidaturas são avaliadas de forma consistente nestas 16 dimensões canónicas, combinadas com os critérios RIAT do edital quando disponível.",
+        "home_dims_cards": [
+            ("D01", "Antecipação", "Prevê impactos futuros, riscos emergentes e cenários de evolução tecnológica ou societal do projeto."),
+            ("D02", "Reflexão", "Questiona pressupostos, motivações, limites metodológicos e consequências éticas das soluções propostas."),
+            ("D03", "Inclusão", "Envolve ativamente cidadãos, utilizadores finais, comunidades e partes interessadas não académicas."),
+            ("D04", "Responsividade", "Demonstra capacidade de ajustar objetivos, planos e entregas perante feedback e novas evidências."),
+            ("D05", "Transparência", "Promove ciência aberta, partilha de dados FAIR, rastreabilidade metodológica e comunicação clara."),
+            ("D06", "Governança", "Define estruturas de gestão, comités consultivos, responsabilidades claras e mitigação formal de riscos."),
+            ("D07", "Conformidade Legal", "Assegura o cumprimento do RGPD, propriedade intelectual, regulamentos europeus e normas setoriais."),
+            ("D08", "Ética", "Integra salvaguardas de privacidade, consentimento informado, equidade, não discriminação e revisão ética."),
+            ("D09", "Ambiental", "Avalia pegada carbónica, economia circular, eficiência de recursos e conformidade com o princípio DNSH."),
+            ("D10", "Social", "Foca a melhoria do bem-estar, coesão social, redução de desigualdades e resposta a desafios societais."),
+            ("D11", "Económica", "Demonstra viabilidade financeira, eficiência na alocação de recursos, criação de valor e emprego."),
+            ("D12", "Tecnológica", "Evidencia maturidade tecnológica (TRL), robustez, segurança, interoperabilidade e diferenciação técnica."),
+            ("D13", "Organizacional", "Reflete capacidade interna, diversidade da equipa, igualdade de género (GEP) e cultura de responsabilidade."),
+            ("D14", "Educacional", "Inclui ações de capacitação, formação, literacia científica e disseminação de conhecimento."),
+            ("D15", "Industrial", "Assegura escalabilidade produtiva, articulação com cadeias de valor e transferência tecnológica industrial."),
+            ("D16", "Empreendedorismo", "Define estratégia de exploração comercial, proteção de propriedade intelectual e entrada no mercado."),
         ],
         # Área de Cliente
         "client_eyebrow": "Área de Cliente",
@@ -75,6 +99,7 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "client_sub": "Inicie sessão pelo NIF ou registe a empresa na primeira visita para aceder ao analisador de candidaturas e ao histórico SQL.",
         "tab_existing_client": "Já sou cliente (Acesso rápido)",
         "tab_new_client": "1ª visita — Registar nova empresa",
+        "tab_admin_login": "Administrador",
         "login_select_lbl": "Selecionar empresa registada",
         "btn_login_select": "Entrar com empresa selecionada",
         "login_nif_lbl": "Ou aceder diretamente pelo NIF (9 dígitos)",
@@ -185,26 +210,38 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         # Sobre
         "about_eyebrow": "Sobre o projeto",
         "about_title": "Sobre o RIATOTAI",
-        "about_sub": "Integração de Inteligência Artificial no ecossistema RIAT do INESC TEC.",
-        "about_obj_title": "Objetivo e Integração com o RIAT do INESC TEC",
+        "about_sub": "Otimização de candidaturas em Inovação Responsável (RIAT) com Inteligência Artificial no contexto do INESC TEC.",
+        "about_obj_title": "Objetivo e Âmbito em Inovação Responsável (RIAT)",
         "about_obj_text": (
-            "O questionário RIAT do INESC TEC avalia a maturidade e o alinhamento de inovação responsável "
-            "das entidades candidatas. O RIATOTAI complementa esse processo analisando diretamente os dois "
-            "documentos decisivos — o Edital do Concurso e a Candidatura submetida — para gerar um plano de "
-            "melhoria objetivo antes da submissão final."
+            "O questionário RIAT do INESC TEC avalia a maturidade de inovação responsável das entidades "
+            "candidatas. O RIATOTAI complementa esse processo analisando diretamente a Candidatura "
+            "(obrigatória) e o Edital do Concurso (opcional) exclusivamente sob a ótica das 16 Dimensões "
+            "de Inovação Responsável (D01-D16), ignorando aspetos meramente formais, estéticos ou alheios "
+            "à inovação responsável."
         ),
-        "about_how_title": "Como funciona a análise multimodal com IA?",
+        "about_how_title": "Como funciona a Análise Multimodal e Validação IA?",
         "about_how_text": (
-            "A aplicação envia os documentos (incluindo PDFs nativos, ficheiros Word DOCX ou texto) para "
-            "a Gemini Developer API em modo JSON estruturado. A IA identifica os critérios de elegibilidade "
-            "e mérito do próprio edital, compara-os com as evidências reais presentes na candidatura e propõe "
-            "melhorias acionáveis por secção."
+            "Os documentos submetidos (PDF nativo, DOCX ou texto) são enviados à Gemini Developer API em "
+            "modo JSON estruturado. Num Passo 0 obrigatório, a IA valida se os ficheiros correspondem "
+            "efetivamente a uma candidatura (e a um edital, se fornecido), rejeitando documentos inválidos. "
+            "Quando existe edital, identifica apenas os critérios e requisitos obrigatórios ligados à "
+            "Inovação Responsável e completa a avaliação com as restantes dimensões RIAT; sem edital "
+            "(ou sem critérios RIAT no edital), avalia diretamente todas as 16 dimensões RIAT."
         ),
-        "about_sql_title": "Base de Dados SQL, Segurança e Exportação PDF",
+        "about_riat_title": "Diagnóstico, Plano de Melhoria e Exportação PDF",
+        "about_riat_text": (
+            "Cada análise produz um índice global de alinhamento, gráfico radar de 16 eixos (com referência "
+            "de 75%), diagnóstico de Pontos Fortes e Fragilidades em Inovação Responsável, um Plano de "
+            "Melhoria Prioritário focado no cumprimento substantivo dos objetivos e o detalhe completo de "
+            "evidências e lacunas das 16 dimensões — tudo exportável num relatório executivo em PDF vetorial A4."
+        ),
+        "about_sql_title": "Histórico SQL, Auditoria IA e Modo Administrador",
         "about_sql_text": (
-            "As empresas e o histórico completo de análises são armazenados numa base de dados SQLite "
-            "(riatotai_analyzer.db), permitindo acompanhar a evolução de várias versões da mesma candidatura "
-            "e exportar qualquer relatório para PDF vetorial A4."
+            "As empresas e o histórico de análises ficam guardados numa base de dados SQLite "
+            "(riatotai_analyzer.db), permitindo acompanhar a evolução entre versões da mesma candidatura. "
+            "O Modo Administrador (acessível na Área de Cliente) disponibiliza gestão CRUD de clientes, "
+            "acesso a todas as simulações e um Relatório Técnico de Auditoria IA ('Nos Bastidores') que "
+            "explica passo-a-passo como o modelo chegou aos resultados."
         ),
         "footer_text": "Ferramenta IA de análise de candidaturas e editais. Copyright (c) RIATOTAI 2026",
         # Modo Administrador
@@ -238,6 +275,21 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "admin_exp_prompt": "Ver instruções / prompt exato enviado ao modelo IA",
         "admin_exp_raw": "Ver JSON bruto devolvido pela análise",
         "admin_select_hint": "Clique em 'Auditar' em qualquer simulação acima para gerar a explicação detalhada dos bastidores.",
+        "admin_clients_eyebrow": "Modo Administrador — Gestão de Clientes",
+        "admin_clients_title": "Gestão Completa de Clientes Registados (CRUD)",
+        "admin_clients_sub": "Crie, pesquise, edite ou elimine entidades clientes registadas na base de dados SQL.",
+        "admin_clients_new_title": "Registar novo cliente",
+        "admin_clients_list_title": "Clientes registados na base de dados",
+        "admin_clients_search": "Pesquisar por nome, NIF ou setor",
+        "admin_clients_edit_title": "Editar dados do cliente",
+        "btn_edit": "Editar",
+        "btn_cancel": "Cancelar",
+        "btn_save_changes": "Guardar alterações",
+        "btn_create_client": "Criar cliente",
+        "msg_client_created": "Novo cliente criado na base de dados SQL.",
+        "msg_client_deleted": "Cliente e respetivas simulações eliminados.",
+        "admin_clients_empty": "Nenhum cliente encontrado.",
+        "admin_sims_count": "{n} simulação(ões)",
     },
     "EN": {
         "theme_light": "Light",
@@ -251,40 +303,64 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "no_client_lbl": "No client selected",
         "btn_logout": "Sign Out",
         "hero_tag": "RIAT Optimization Through Artificial Intelligence",
-        "hero_title_lead": "Optimize your grant proposal with ",
-        "hero_title_accent": "Artificial Intelligence",
-        "hero_title_tail": " against the funding call",
+        "hero_title_lead": "Optimize your proposal in ",
+        "hero_title_accent": "Responsible Innovation",
+        "hero_title_tail": " with Artificial Intelligence",
         "hero_desc": (
-            "Companion tool to the INESC TEC RIAT questionnaire. "
-            "Upload the funding call notice and your proposal (PDF, DOCX, or text) to receive a "
-            "rigorous eligibility check, scoring by call criteria, gap detection, and concrete "
-            "improvement recommendations."
+            "Companion tool to the INESC TEC RIAT ecosystem. "
+            "Upload your proposal (and optionally the funding call notice) in PDF, DOCX, or text to "
+            "assess alignment across the 16 Responsible Innovation Dimensions, uncover gaps, and receive "
+            "substantive improvement recommendations."
         ),
         "home_what_eyebrow": "RIATOTAI Scope",
-        "home_what_title": "From RIAT assessment to proposal optimization",
+        "home_what_title": "Evaluation focused on Responsible Innovation",
         "home_what_p1": (
-            "INESC TEC already provides the RIAT questionnaire to assess candidate maturity and "
-            "responsible innovation compliance. RIATOTAI powers the decisive next step: automatically "
-            "cross-analyzing the candidate's proposal against the funding call notice (and optionally "
-            "the RIAT output) using the Gemini API."
+            "RIATOTAI streamlines grant proposal analysis via the multimodal Gemini API, "
+            "with an exclusive focus on Responsible Innovation."
         ),
         "home_what_p2": (
-            "The goal is to uncover missing mandatory requirements, rejection risks, and weak merit "
-            "sections before final submission, increasing the likelihood of funding approval."
+            "Analyzing the proposal document — and optionally the Funding Call Notice — delivers a "
+            "detailed report with actionable recommendations and a Priority Improvement Plan."
+        ),
+        "home_what_p3": (
+            "When a Funding Call Notice is uploaded, the system automatically identifies criteria and "
+            "mandatory requirements linked to Responsible Innovation and completes the assessment with "
+            "the remaining RIAT dimensions."
         ),
         "home_benefits": [
-            ("Direct PDF and DOCX reading", "Sends the funding call and proposal directly for multimodal AI analysis, preserving tables and clauses."),
-            ("Eligibility verification", "Automatically checks mandatory and pass/fail call requirements (e.g., DNSH, TRL, deadlines, quotas)."),
-            ("Call-specific merit scoring", "Extracts evaluation criteria directly from the call notice, highlights evidence, and pinpoints exact gaps."),
-            ("Actionable plan & PDF export", "Produces prioritized recommendations by proposal section, stores SQL history, and exports A4 PDF reports."),
+            ("Automatic document validation", "Checks in Step 0 whether uploaded files are genuinely a project proposal (and funding call), rejecting invalid documents."),
+            ("Strict Responsible Innovation filter", "Retains only RIAT-related call criteria and mandatory requirements, always complemented by all 16 RIAT dimensions."),
+            ("Diagnosis & improvement plan", "Delivers Responsible Innovation strengths, weaknesses, and prioritized recommendations tied to project objectives."),
+            ("Executive PDF & SQL history", "Exports the complete analysis (including the 16-axis radar chart) to A4 vector PDF and tracks SQL history per company."),
         ],
         "home_how_eyebrow": "How it works",
         "home_how_title": "Four steps to strengthen your proposal",
         "home_steps": [
             ("01", "Client Area", "Sign in by Tax ID (NIF) or register your organization once to keep your SQL history organized."),
-            ("02", "Upload Documents", "Upload the Funding Call, your Proposal, and (optionally) the INESC TEC RIAT output."),
-            ("03", "AI Cross-Analysis", "Gemini compares every requirement and merit criterion in the call against your actual proposal."),
-            ("04", "Improve & Export PDF", "Review the gap matrix, apply targeted drafting suggestions, and download the PDF report."),
+            ("02", "Upload Documents", "Upload your Proposal (required) and, if applicable, the Funding Call Notice (optional) in PDF, DOCX, or text."),
+            ("03", "RIAT AI Analysis", "AI validates the documents, maps RIAT-related call criteria, and evaluates all 16 Responsible Innovation dimensions."),
+            ("04", "Improve & Export PDF", "Inspect the 16-axis radar, diagnosis, and priority improvement plan, then download the executive PDF report."),
+        ],
+        "home_dims_eyebrow": "INESC TEC Framework",
+        "home_dims_title": "The 16 Responsible Innovation Dimensions (RIAT)",
+        "home_dims_sub": "Every proposal is consistently assessed across these 16 canonical dimensions, combined with RIAT-related call criteria when available.",
+        "home_dims_cards": [
+            ("D01", "Anticipation", "Foresees future impacts, emerging risks, and technological or societal scenarios of the project."),
+            ("D02", "Reflection", "Questions underlying assumptions, motivations, methodological limits, and ethical consequences."),
+            ("D03", "Inclusion", "Actively engages citizens, end-users, communities, and non-academic stakeholders."),
+            ("D04", "Responsiveness", "Demonstrates capacity to adapt goals, plans, and outputs in response to feedback and evidence."),
+            ("D05", "Transparency", "Promotes open science, FAIR data sharing, methodological traceability, and clear communication."),
+            ("D06", "Governance", "Establishes management structures, advisory boards, clear accountability, and formal risk mitigation."),
+            ("D07", "Legal Compliance", "Ensures compliance with GDPR, intellectual property, European regulations, and sectoral standards."),
+            ("D08", "Ethical", "Integrates privacy safeguards, informed consent, fairness, non-discrimination, and ethics review."),
+            ("D09", "Environmental", "Assesses carbon footprint, circularity, resource efficiency, and Do No Significant Harm (DNSH)."),
+            ("D10", "Social", "Targets well-being, social cohesion, reduced inequalities, and concrete societal challenges."),
+            ("D11", "Economic", "Demonstrates financial viability, resource efficiency, value creation, and qualified employment."),
+            ("D12", "Technological", "Evidences technological maturity (TRL), robustness, security, interoperability, and differentiation."),
+            ("D13", "Organizational", "Reflects internal capacity, team diversity, gender equality (GEP), and responsible culture."),
+            ("D14", "Educational", "Includes training, upskilling, scientific literacy, and structured knowledge dissemination."),
+            ("D15", "Industrial", "Ensures production scalability, value-chain alignment, and industrial technology transfer."),
+            ("D16", "Entrepreneurial", "Defines commercialization strategy, intellectual property protection, and market entry."),
         ],
         # Client Area
         "client_eyebrow": "Client Area",
@@ -292,6 +368,7 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "client_sub": "Sign in by Tax ID (NIF) or register your company on your first visit to access the proposal analyzer and SQL history.",
         "tab_existing_client": "Existing client (Quick sign-in)",
         "tab_new_client": "1st visit — Register new company",
+        "tab_admin_login": "Administrator",
         "login_select_lbl": "Select registered company",
         "btn_login_select": "Sign in with selected company",
         "login_nif_lbl": "Or sign in directly by Tax ID / NIF (9 digits)",
@@ -402,25 +479,35 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         # About
         "about_eyebrow": "About the project",
         "about_title": "About RIATOTAI",
-        "about_sub": "Integrating Artificial Intelligence into the INESC TEC RIAT workflow.",
-        "about_obj_title": "Objective and INESC TEC RIAT Integration",
+        "about_sub": "AI-powered Responsible Innovation (RIAT) proposal optimization for the INESC TEC ecosystem.",
+        "about_obj_title": "Objective & Responsible Innovation (RIAT) Scope",
         "about_obj_text": (
-            "The INESC TEC RIAT questionnaire assesses candidate maturity and responsible innovation "
-            "compliance. RIATOTAI complements that workflow by directly analyzing the two decisive "
-            "documents — the Funding Call Notice and the Candidate Proposal — to deliver an objective "
-            "improvement plan prior to submission."
+            "The INESC TEC RIAT questionnaire assesses candidate maturity in responsible innovation. "
+            "RIATOTAI complements that process by directly analyzing the Candidate Proposal (required) "
+            "and Funding Call Notice (optional) strictly through the lens of the 16 Responsible Innovation "
+            "Dimensions (D01-D16), excluding superficial formatting or non-RIAT administrative criteria."
         ),
-        "about_how_title": "How does multimodal AI analysis work?",
+        "about_how_title": "How Multimodal AI Analysis & Validation Work",
         "about_how_text": (
-            "The application sends submitted documents (native PDFs, Word DOCX, or text) to the "
-            "Gemini Developer API in structured JSON mode. AI extracts eligibility rules and merit "
-            "criteria from the call itself, checks real evidence in the proposal, and suggests "
-            "actionable section-level improvements."
+            "Submitted documents (native PDF, DOCX, or text) are sent to the Gemini Developer API in "
+            "structured JSON mode. In a mandatory Step 0, the AI verifies whether the files are genuinely "
+            "a project proposal (and funding call, if provided), rejecting unrelated documents. When a call "
+            "is uploaded, only Responsible Innovation criteria and mandatory RIAT requirements are retained, "
+            "complemented by the remaining RIAT dimensions; without a call (or without RIAT criteria), all "
+            "16 RIAT dimensions are evaluated directly."
         ),
-        "about_sql_title": "SQL Database, Security, and PDF Export",
+        "about_riat_title": "Diagnosis, Improvement Plan & Executive PDF",
+        "about_riat_text": (
+            "Each analysis delivers an overall readiness score, a 16-axis radar chart (with a 75% benchmark), "
+            "Responsible Innovation Strengths and Weaknesses, a substantive Priority Improvement Plan, and "
+            "detailed evidence and gaps across all 16 dimensions — all exportable as a complete A4 vector PDF."
+        ),
+        "about_sql_title": "SQL History, AI Audit & Administrator Mode",
         "about_sql_text": (
-            "Companies and full analysis histories are persisted in SQLite (riatotai_analyzer.db), "
-            "enabling iterative tracking across proposal drafts and one-click export to A4 vector PDF."
+            "Companies and full analysis histories are stored in SQLite (riatotai_analyzer.db) to track "
+            "progress across proposal iterations. Administrator Mode (accessible via the Client Area) "
+            "provides full client CRUD management, global access to all simulations, and a Technical AI "
+            "Audit Report ('Behind the Scenes') explaining step-by-step how the model reached its results."
         ),
         "footer_text": "AI grant proposal and tender analysis tool. Copyright (c) RIATOTAI 2026",
         # Admin Mode
@@ -454,6 +541,21 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "admin_exp_prompt": "View exact prompt / instructions sent to the AI model",
         "admin_exp_raw": "View raw JSON returned by the analysis",
         "admin_select_hint": "Click 'Audit' on any simulation above to generate the detailed behind-the-scenes explanation.",
+        "admin_clients_eyebrow": "Admin Mode — Client Management",
+        "admin_clients_title": "Registered Clients Management (CRUD)",
+        "admin_clients_sub": "Create, search, edit, or delete applicant companies stored in the SQL database.",
+        "admin_clients_new_title": "Register new client",
+        "admin_clients_list_title": "Registered clients in database",
+        "admin_clients_search": "Search by name, Tax ID (NIF), or sector",
+        "admin_clients_edit_title": "Edit client details",
+        "btn_edit": "Edit",
+        "btn_cancel": "Cancel",
+        "btn_save_changes": "Save changes",
+        "btn_create_client": "Create client",
+        "msg_client_created": "New client created in SQL database.",
+        "msg_client_deleted": "Client and associated simulations deleted.",
+        "admin_clients_empty": "No clients found.",
+        "admin_sims_count": "{n} simulation(s)",
     },
 }
 
@@ -467,6 +569,7 @@ _DEFAULTS = {
     "demo_loaded": False,
     "is_admin": False,
     "admin_audit_code": None,
+    "admin_edit_company_id": None,
 }
 for _k, _v in _DEFAULTS.items():
     if _k not in st.session_state:
@@ -496,8 +599,9 @@ def _logout_client() -> None:
 def _logout_admin() -> None:
     st.session_state.is_admin = False
     st.session_state.admin_audit_code = None
-    if st.session_state.page == "admin":
-        st.session_state.page = "home"
+    st.session_state.admin_edit_company_id = None
+    st.session_state.current_analysis_code = None
+    st.session_state.page = "home"
 
 
 def _load_logo_data_uri(logo_path: Path) -> str:
@@ -610,10 +714,18 @@ h1, h2, h3, h4 {{ font-family: 'Space Grotesk', 'Inter', sans-serif !important; 
 .benefit-item {{ background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--primary); border-radius: 10px; padding: 12px 16px; }}
 .benefit-item strong {{ display: block; color: var(--ink); font-size: 0.96rem; margin-bottom: 2px; }}
 .benefit-item span {{ font-size: 0.86rem; color: var(--muted); }}
-.step-card {{ background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); height: 100%; }}
-.step-badge {{ display: inline-block; font-family: 'Space Grotesk', 'Inter', sans-serif; font-weight: 700; font-size: 0.82rem; color: #fff; background: var(--primary); padding: 4px 10px; border-radius: 8px; margin-bottom: 10px; }}
+.steps-grid {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 14px; margin-top: 0.5rem; }}
+.step-card {{ background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); display: flex; flex-direction: column; height: 100%; box-sizing: border-box; }}
+.step-badge {{ display: inline-block; align-self: flex-start; font-family: 'Space Grotesk', 'Inter', sans-serif; font-weight: 700; font-size: 0.82rem; color: #fff; background: var(--primary); padding: 4px 10px; border-radius: 8px; margin-bottom: 10px; }}
 .step-card h4 {{ margin: 0 0 6px 0; font-size: 1.04rem; }}
-.step-card p {{ margin: 0; font-size: 0.88rem; color: var(--muted); }}
+.step-card p {{ margin: 0; font-size: 0.88rem; color: var(--muted); flex: 1; }}
+.riat-grid {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 14px; margin-top: 0.75rem; }}
+.riat-dim-card {{ background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--primary); border-radius: 12px; padding: 16px 16px 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; height: 100%; box-sizing: border-box; }}
+.riat-dim-code {{ display: inline-block; align-self: flex-start; font-family: 'Space Grotesk', 'Inter', sans-serif; font-size: 0.72rem; font-weight: 700; color: var(--primary-dark); background: var(--primary-soft); padding: 2px 8px; border-radius: 6px; margin-bottom: 8px; }}
+.riat-dim-card h4 {{ margin: 0 0 6px 0; font-size: 0.96rem; line-height: 1.25; }}
+.riat-dim-card p {{ margin: 0; font-size: 0.83rem; color: var(--muted); line-height: 1.42; flex: 1; }}
+@media (max-width: 1024px) {{ .steps-grid, .riat-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} }}
+@media (max-width: 600px) {{ .steps-grid, .riat-grid {{ grid-template-columns: 1fr; }} }}
 .client-banner {{ background: linear-gradient(135deg, #002d46 0%, #00456b 100%); color: #fff; border-radius: var(--radius); padding: 20px 24px; margin-bottom: 1rem; }}
 .client-banner h3 {{ color: #fff !important; margin: 0 0 6px 0; }}
 .client-banner p {{ color: rgba(255,255,255,0.85) !important; margin: 0; font-size: 0.92rem; }}
@@ -671,14 +783,12 @@ def _render_navbar(
     t: dict[str, Any],
 ) -> None:
     with st.container(border=True):
-        c_brand, c_adm, c_tl, c_td, c_pt, c_en = st.columns([4.15, 0.85, 0.90, 0.90, 0.60, 0.60], gap="small", vertical_alignment="center")
+        c_brand, c_tl, c_td, c_pt, c_en = st.columns([4.8, 0.95, 0.95, 0.65, 0.65], gap="small", vertical_alignment="center")
         with c_brand:
             st.markdown(
                 f'<div class="brand"><img src="{logo_blue_uri}" alt="RIATOTAI" class="brand-logo" /><span class="brand-text">RIATOTAI</span></div>',
                 unsafe_allow_html=True,
             )
-        with c_adm:
-            st.button(t["nav_admin"], key="btn_nav_admin", type="primary" if (page == "admin" or st.session_state.is_admin) else "secondary", width="stretch", on_click=_set_page, args=("admin",))
         with c_tl:
             st.button(t["theme_light"], key="btn_theme_light", type="primary" if theme == "light" else "secondary", width="stretch", on_click=_set_theme, args=("light",))
         with c_td:
@@ -689,7 +799,12 @@ def _render_navbar(
             st.button("EN", key="btn_lang_en", type="primary" if lang == "EN" else "secondary", width="stretch", on_click=_set_lang, args=("EN",))
 
         st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
-        if active_company is not None:
+        if st.session_state.is_admin:
+            nav_items = [
+                ("admin", t["nav_home"]),
+                ("admin_clients", t["nav_client"]),
+            ]
+        elif active_company is not None:
             nav_items = [
                 ("home", t["nav_home"]),
                 ("client", t["nav_client"]),
@@ -705,25 +820,35 @@ def _render_navbar(
             ]
         for col, (p_key, p_label) in zip(st.columns(len(nav_items), gap="small"), nav_items):
             with col:
-                is_active = (page == p_key) or (page == "result" and p_key == "reports")
+                is_active = (
+                    (page == p_key)
+                    or (page == "result" and p_key == ("admin" if st.session_state.is_admin else "reports"))
+                )
                 st.button(p_label, key=f"nav_{p_key}", type="primary" if is_active else "secondary", width="stretch", on_click=_set_page, args=(p_key,))
 
 
 def _render_session_bar(active_company: dict[str, Any] | None, t: dict[str, Any]) -> None:
-    admin_badge = (
-        f' <span class="client-status-pill" style="background:#fef6e0; color:#9a6b00; border-color:rgba(230,167,0,0.45);">{html.escape(t["admin_active_pill"])}</span>'
-        if st.session_state.is_admin
-        else ""
-    )
+    if st.session_state.is_admin:
+        c_pill, c_out = st.columns([4.8, 1.2], gap="small", vertical_alignment="center")
+        with c_pill:
+            st.markdown(
+                f'<div class="session-bar"><span class="client-status-pill" '
+                f'style="background:#fef6e0; color:#9a6b00; border-color:rgba(230,167,0,0.45);">'
+                f'{html.escape(t["admin_active_pill"])}</span></div>',
+                unsafe_allow_html=True,
+            )
+        with c_out:
+            st.button(t["btn_logout"], key="btn_terminate_admin_session", type="secondary", width="stretch", on_click=_logout_admin)
+        return
     if active_company is not None:
         pill = f"{t['active_client_lbl']}: {html.escape(active_company['name'])} (NIF {html.escape(active_company['nif'])})"
         c_pill, c_out = st.columns([4.8, 1.2], gap="small", vertical_alignment="center")
         with c_pill:
-            st.markdown(f'<div class="session-bar"><span class="client-status-pill">{pill}</span>{admin_badge}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="session-bar"><span class="client-status-pill">{pill}</span></div>', unsafe_allow_html=True)
         with c_out:
             st.button(t["btn_logout"], key="btn_terminate_session", type="secondary", width="stretch", on_click=_logout_client)
     else:
-        st.markdown(f'<div class="session-bar"><span class="client-status-pill">{html.escape(t["no_client_lbl"])}</span>{admin_badge}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="session-bar"><span class="client-status-pill">{html.escape(t["no_client_lbl"])}</span></div>', unsafe_allow_html=True)
 
 
 def _render_home_page(logo_light_uri: str, t: dict[str, Any]) -> None:
@@ -748,7 +873,7 @@ def _render_home_page(logo_light_uri: str, t: dict[str, Any]) -> None:
         with st.container(border=True):
             st.markdown(
                 f'<div class="eyebrow">{t["home_what_eyebrow"]}</div><h2 class="section-title">{t["home_what_title"]}</h2>'
-                f'<p>{t["home_what_p1"]}</p><p class="muted">{t["home_what_p2"]}</p>',
+                f'<p>{t["home_what_p1"]}</p><p>{t["home_what_p2"]}</p><p class="muted">{t["home_what_p3"]}</p>',
                 unsafe_allow_html=True,
             )
     with s_right:
@@ -760,12 +885,26 @@ def _render_home_page(logo_light_uri: str, t: dict[str, Any]) -> None:
 
     st.write("")
     st.markdown(f'<div class="eyebrow">{t["home_how_eyebrow"]}</div><h2 class="section-title">{t["home_how_title"]}</h2>', unsafe_allow_html=True)
-    for col, (num, title, desc) in zip(st.columns(4, gap="medium"), t["home_steps"]):
-        with col:
-            st.markdown(
-                f'<div class="step-card"><span class="step-badge">{num}</span><h4>{html.escape(title)}</h4><p>{html.escape(desc)}</p></div>',
-                unsafe_allow_html=True,
-            )
+    steps_html = "".join(
+        f'<div class="step-card"><span class="step-badge">{num}</span><h4>{html.escape(title)}</h4><p>{html.escape(desc)}</p></div>'
+        for num, title, desc in t["home_steps"]
+    )
+    st.markdown(f'<div class="steps-grid">{steps_html}</div>', unsafe_allow_html=True)
+
+    st.write("")
+    st.write("")
+    st.markdown(
+        f'<div class="eyebrow">{t["home_dims_eyebrow"]}</div>'
+        f'<h2 class="section-title">{t["home_dims_title"]}</h2>'
+        f'<p class="muted">{t["home_dims_sub"]}</p>',
+        unsafe_allow_html=True,
+    )
+    dims_html = "".join(
+        f'<div class="riat-dim-card"><span class="riat-dim-code">{html.escape(code)}</span>'
+        f'<h4>{html.escape(title)}</h4><p>{html.escape(desc)}</p></div>'
+        for code, title, desc in t["home_dims_cards"]
+    )
+    st.markdown(f'<div class="riat-grid">{dims_html}</div>', unsafe_allow_html=True)
 
 
 def _render_client_page(t: dict[str, Any], active_company: dict[str, Any] | None) -> None:
@@ -820,7 +959,7 @@ def _render_client_page(t: dict[str, Any], active_company: dict[str, Any] | None
                     st.rerun()
         return
 
-    tab_existing, tab_new = st.tabs([t["tab_existing_client"], t["tab_new_client"]])
+    tab_existing, tab_new, tab_admin = st.tabs([t["tab_existing_client"], t["tab_new_client"], t["tab_admin_login"]])
     with tab_existing:
         companies = backend.list_companies()
         c_left, c_right = st.columns(2, gap="large")
@@ -878,6 +1017,22 @@ def _render_client_page(t: dict[str, Any], active_company: dict[str, Any] | None
                     st.session_state.active_company_id = saved["id"]
                     st.session_state.page = "analyze"
                     st.rerun()
+
+    with tab_admin:
+        with st.form("admin_login_tab_form"):
+            st.markdown(f"### {t['admin_login_title']}")
+            st.caption(t["admin_login_desc"])
+            pwd = st.text_input(t["admin_pwd_lbl"], type="password", key="admin_tab_pwd_in")
+            if st.form_submit_button(t["btn_admin_login"], type="primary"):
+                if pwd.strip() == backend.get_admin_password():
+                    st.session_state.active_company_id = None
+                    st.session_state.current_analysis_code = None
+                    st.session_state.demo_loaded = False
+                    st.session_state.is_admin = True
+                    st.session_state.page = "admin"
+                    st.rerun()
+                else:
+                    st.error(t["admin_pwd_err"])
 
 
 def _load_demo_docs() -> None:
@@ -1160,7 +1315,7 @@ def _render_result_page(
     with b2:
         st.download_button(t["btn_download_json"], data=json.dumps(analysis, ensure_ascii=False, indent=2), file_name=f"RIATOTAI_{analysis['code']}.json", mime="application/json", width="stretch")
     with b3:
-        back_target = "admin" if (st.session_state.is_admin and active_company is None) else "reports"
+        back_target = "admin" if st.session_state.is_admin else "reports"
         st.button(t["btn_back"], key="btn_reports_back", width="stretch", on_click=_set_page, args=(back_target,))
 
     st.write("")
@@ -1503,6 +1658,88 @@ def _render_reports_history_page(t: dict[str, Any], active_company: dict[str, An
     st.button(t["btn_new_analysis"], key="btn_hist_new_an", type="primary", on_click=_set_page, args=("analyze",))
 
 
+@st.dialog("Relatório Técnico de Auditoria IA (Nos Bastidores)", width="large")
+def _show_admin_audit_dialog(code: str, lang: str, t: dict[str, Any]) -> None:
+    audit_analysis = backend.get_analysis_by_code(code)
+    if audit_analysis is None:
+        st.warning(t["code_not_found"])
+        return
+
+    audit = backend.build_admin_audit_report(audit_analysis, lang=lang)
+    audit_pdf = backend.generate_admin_audit_pdf(audit_analysis, lang=lang)
+
+    st.markdown(f"### {t['admin_audit_heading']} — `{audit['code']}`")
+    st.caption(f"{audit['company_name']} (NIF {audit['company_nif']}) | {audit['title']} | {audit['created_at']}")
+
+    ab1, ab2 = st.columns([1.2, 1.0], gap="small")
+    with ab1:
+        st.download_button(
+            t["btn_download_audit_pdf"],
+            data=audit_pdf,
+            file_name=f"RIATOTAI_AUDIT_{audit['code']}.pdf",
+            mime="application/pdf",
+            type="primary",
+            width="stretch",
+        )
+    with ab2:
+        st.download_button(
+            t["btn_download_audit_json"],
+            data=json.dumps(audit, ensure_ascii=False, indent=2),
+            file_name=f"RIATOTAI_AUDIT_{audit['code']}.json",
+            mime="application/json",
+            width="stretch",
+        )
+
+    st.write("")
+    st.markdown(f"#### {t['admin_sec_telemetry']}")
+    elapsed_txt = f"{audit['elapsed_seconds']:.2f}s" if audit["elapsed_seconds"] is not None else "N/D"
+    temp_txt = str(audit["temperature"]) if audit["temperature"] is not None else "N/D"
+    crit_avg_txt = f"{audit['criteria_avg']:.1f}%" if audit["criteria_avg"] is not None else "N/D"
+    st.markdown(
+        f"""
+<div class="card-box" style="padding:16px 20px; margin-bottom:12px;">
+<dl class="kv">
+<dt>Motor / Modelo IA</dt><dd>{html.escape(audit['ai_mode'].upper())} — {html.escape(audit['model_used'])}</dd>
+<dt>Modo de avaliação</dt><dd>{html.escape(audit['evaluation_mode'])}</dd>
+<dt>Tempo / Temperatura</dt><dd>{html.escape(elapsed_txt)} | temperature={html.escape(temp_txt)}</dd>
+<dt>Score Global vs. Média RIAT</dt><dd>{audit['overall_score']:.1f}% | RIAT: {audit['riat_avg']:.1f}% | Edital: {crit_avg_txt}</dd>
+<dt>Cobertura RIAT (16 Dimensões)</dt><dd>{audit['linked_riat_count']} ligada(s) ao edital | {audit['complementary_riat_count']} complementar(es) | Faixas: &gt;=75% ({audit['distribution']['high']}), 50-74% ({audit['distribution']['mid']}), &lt;50% ({audit['distribution']['low']})</dd>
+</dl>
+</div>
+""",
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(f"#### {t['admin_sec_pipeline']}")
+    for st_item in audit["steps"]:
+        st.markdown(
+            f'<div class="benefit-item" style="margin-bottom:8px;">'
+            f'<strong>{html.escape(st_item["step"])}</strong>'
+            f'<span>{html.escape(st_item["detail"])}</span></div>',
+            unsafe_allow_html=True,
+        )
+
+    st.write("")
+    st.markdown(f"#### {t['admin_sec_drivers']}")
+    d1, d2 = st.columns(2, gap="medium")
+    with d1:
+        for nm, sc in audit["strongest_dims"]:
+            st.markdown(f'<div class="strength-item"><strong>{html.escape(nm)}</strong> — {sc:.0f}%</div>', unsafe_allow_html=True)
+    with d2:
+        for nm, sc in audit["weakest_dims"]:
+            st.markdown(f'<div class="risk-item"><strong>{html.escape(nm)}</strong> — {sc:.0f}%</div>', unsafe_allow_html=True)
+
+    st.write("")
+    st.markdown(f"#### {t['admin_sec_prompt']}")
+    with st.expander(t["admin_exp_prompt"], expanded=False):
+        if audit["prompt_instructions"]:
+            st.code(audit["prompt_instructions"], language="text")
+        else:
+            st.caption("Trace de prompt indisponível para análises anteriores à ativação do Modo Administrador.")
+    with st.expander(t["admin_exp_raw"], expanded=False):
+        st.json(audit_analysis["result"])
+
+
 def _render_admin_page(lang: str, t: dict[str, Any]) -> None:
     st.markdown(
         f'<div class="section-head-inline"><div class="eyebrow">{t["admin_eyebrow"]}</div>'
@@ -1511,21 +1748,8 @@ def _render_admin_page(lang: str, t: dict[str, Any]) -> None:
     )
 
     if not st.session_state.is_admin:
-        with st.form("admin_login_form"):
-            st.markdown(f"### {t['admin_login_title']}")
-            st.caption(t["admin_login_desc"])
-            pwd = st.text_input(t["admin_pwd_lbl"], type="password", key="admin_pwd_in")
-            if st.form_submit_button(t["btn_admin_login"], type="primary"):
-                if pwd.strip() == backend.get_admin_password():
-                    st.session_state.is_admin = True
-                    st.rerun()
-                else:
-                    st.error(t["admin_pwd_err"])
-        return
-
-    top_a1, top_a2 = st.columns([4.6, 1.4], vertical_alignment="center")
-    with top_a2:
-        st.button(t["btn_admin_logout"], key="btn_admin_exit", type="secondary", width="stretch", on_click=_logout_admin)
+        st.session_state.page = "client"
+        st.rerun()
 
     companies = backend.list_companies()
     all_records = backend.list_analyses(company_id=None)
@@ -1589,15 +1813,13 @@ def _render_admin_page(lang: str, t: dict[str, Any]) -> None:
                 with c2:
                     st.markdown(f"**{rec['overall_score']:.1f}%** ({lvl_names[rec['level_key']]})")
                 with c3:
-                    is_auditing = st.session_state.admin_audit_code == rec["code"]
                     if st.button(
                         t["btn_admin_audit"],
                         key=f"adm_aud_{rec['code']}",
-                        type="primary" if is_auditing else "secondary",
+                        type="secondary",
                         width="stretch",
                     ):
-                        st.session_state.admin_audit_code = rec["code"]
-                        st.rerun()
+                        _show_admin_audit_dialog(rec["code"], lang, t)
                 with c4:
                     if st.button(t["btn_open_report"], key=f"adm_open_{rec['code']}", width="stretch"):
                         st.session_state.current_analysis_code = rec["code"]
@@ -1606,94 +1828,130 @@ def _render_admin_page(lang: str, t: dict[str, Any]) -> None:
                 with c5:
                     if st.button(t["btn_delete_report"], key=f"adm_del_{rec['code']}", width="stretch"):
                         backend.delete_analysis(rec["code"])
-                        if st.session_state.admin_audit_code == rec["code"]:
-                            st.session_state.admin_audit_code = None
                         if st.session_state.current_analysis_code == rec["code"]:
                             st.session_state.current_analysis_code = None
                         st.rerun()
 
-    st.write("")
-    audit_analysis = (
-        backend.get_analysis_by_code(st.session_state.admin_audit_code)
-        if st.session_state.admin_audit_code
-        else None
+
+def _render_admin_clients_page(t: dict[str, Any]) -> None:
+    st.markdown(
+        f'<div class="section-head-inline"><div class="eyebrow">{t["admin_clients_eyebrow"]}</div>'
+        f'<h2 class="section-title">{t["admin_clients_title"]}</h2><p class="muted">{t["admin_clients_sub"]}</p></div>',
+        unsafe_allow_html=True,
     )
-    if audit_analysis is None:
-        st.info(t["admin_select_hint"])
-        return
 
-    audit = backend.build_admin_audit_report(audit_analysis, lang=lang)
-    audit_pdf = backend.generate_admin_audit_pdf(audit_analysis, lang=lang)
+    # CREATE — Novo cliente
+    with st.expander(t["admin_clients_new_title"], expanded=False):
+        with st.form("admin_create_client_form"):
+            c1, c2 = st.columns(2)
+            with c1:
+                new_name = st.text_input(t["lbl_company_name"], value="", key="adm_new_name")
+                new_sec = st.text_input(t["lbl_sector"], value="", key="adm_new_sec")
+                new_cn = st.text_input(t["lbl_contact_name"], value="", key="adm_new_cn")
+            with c2:
+                new_nif = st.text_input(t["lbl_nif"], value="", max_chars=9, key="adm_new_nif")
+                new_cae = st.text_input(t["lbl_cae"], value="", max_chars=5, key="adm_new_cae")
+                new_ce = st.text_input(t["lbl_contact_email"], value="", key="adm_new_ce")
+            if st.form_submit_button(t["btn_create_client"], type="primary"):
+                if not new_name.strip() or not new_nif.strip():
+                    st.error(t["err_required"])
+                else:
+                    try:
+                        backend.upsert_company({
+                            "nif": new_nif,
+                            "name": new_name,
+                            "sector": new_sec,
+                            "cae": new_cae,
+                            "contact_name": new_cn,
+                            "contact_email": new_ce,
+                        })
+                        st.success(t["msg_client_created"])
+                        st.rerun()
+                    except ValueError as err:
+                        st.error(str(err))
 
+    # UPDATE — Formulário de edição quando um cliente é selecionado
+    edit_id = st.session_state.admin_edit_company_id
+    if edit_id is not None:
+        comp_ed = backend.get_company_by_id(edit_id)
+        if comp_ed is not None:
+            st.write("")
+            with st.form("admin_edit_client_form"):
+                st.markdown(f"### {t['admin_clients_edit_title']} — {comp_ed['name']}")
+                e1, e2 = st.columns(2)
+                with e1:
+                    ed_name = st.text_input(t["lbl_company_name"], value=comp_ed["name"], key=f"adm_ed_name_{edit_id}")
+                    ed_sec = st.text_input(t["lbl_sector"], value=comp_ed["sector"], key=f"adm_ed_sec_{edit_id}")
+                    ed_cn = st.text_input(t["lbl_contact_name"], value=comp_ed["contact_name"], key=f"adm_ed_cn_{edit_id}")
+                with e2:
+                    ed_nif = st.text_input(t["lbl_nif"], value=comp_ed["nif"], max_chars=9, key=f"adm_ed_nif_{edit_id}")
+                    ed_cae = st.text_input(t["lbl_cae"], value=comp_ed["cae"], max_chars=5, key=f"adm_ed_cae_{edit_id}")
+                    ed_ce = st.text_input(t["lbl_contact_email"], value=comp_ed["contact_email"], key=f"adm_ed_ce_{edit_id}")
+                if st.form_submit_button(t["btn_save_changes"], type="primary"):
+                    try:
+                        backend.update_company_by_id(edit_id, {
+                            "nif": ed_nif,
+                            "name": ed_name,
+                            "sector": ed_sec,
+                            "cae": ed_cae,
+                            "contact_name": ed_cn,
+                            "contact_email": ed_ce,
+                        })
+                        st.session_state.admin_edit_company_id = None
+                        st.success(t["msg_profile_updated"])
+                        st.rerun()
+                    except ValueError as err:
+                        st.error(str(err))
+            if st.button(t["btn_cancel"], key="btn_adm_cancel_edit"):
+                st.session_state.admin_edit_company_id = None
+                st.rerun()
+        else:
+            st.session_state.admin_edit_company_id = None
+
+    # READ + DELETE — Listagem completa de clientes registados
+    st.write("")
     with st.container(border=True):
-        st.markdown(f"### {t['admin_audit_heading']} — `{audit['code']}`")
-        ab1, ab2 = st.columns([1.2, 1.0], gap="small")
-        with ab1:
-            st.download_button(
-                t["btn_download_audit_pdf"],
-                data=audit_pdf,
-                file_name=f"RIATOTAI_AUDIT_{audit['code']}.pdf",
-                mime="application/pdf",
-                type="primary",
-                width="stretch",
-            )
-        with ab2:
-            st.download_button(
-                t["btn_download_audit_json"],
-                data=json.dumps(audit, ensure_ascii=False, indent=2),
-                file_name=f"RIATOTAI_AUDIT_{audit['code']}.json",
-                mime="application/json",
-                width="stretch",
-            )
+        st.markdown(f"### {t['admin_clients_list_title']}")
+        q_cli = st.text_input(t["admin_clients_search"], value="", key="adm_cli_search").strip().lower()
+        companies = backend.list_companies()
+        all_analyses = backend.list_analyses(company_id=None)
+        counts_by_cid: dict[int, int] = {}
+        for a in all_analyses:
+            cid = int(a["company_id"])
+            counts_by_cid[cid] = counts_by_cid.get(cid, 0) + 1
 
-        st.write("")
-        st.markdown(f"#### {t['admin_sec_telemetry']}")
-        elapsed_txt = f"{audit['elapsed_seconds']:.2f}s" if audit["elapsed_seconds"] is not None else "N/D"
-        temp_txt = str(audit["temperature"]) if audit["temperature"] is not None else "N/D"
-        crit_avg_txt = f"{audit['criteria_avg']:.1f}%" if audit["criteria_avg"] is not None else "N/D"
-        st.markdown(
-            f"""
-<div class="card-box" style="padding:16px 20px; margin-bottom:12px;">
-<dl class="kv">
-<dt>Motor / Modelo IA</dt><dd>{html.escape(audit['ai_mode'].upper())} — {html.escape(audit['model_used'])}</dd>
-<dt>Modo de avaliação</dt><dd>{html.escape(audit['evaluation_mode'])}</dd>
-<dt>Tempo / Temperatura</dt><dd>{html.escape(elapsed_txt)} | temperature={html.escape(temp_txt)}</dd>
-<dt>Score Global vs. Média RIAT</dt><dd>{audit['overall_score']:.1f}% | RIAT: {audit['riat_avg']:.1f}% | Edital: {crit_avg_txt}</dd>
-<dt>Cobertura RIAT (16 Dimensões)</dt><dd>{audit['linked_riat_count']} ligada(s) ao edital | {audit['complementary_riat_count']} complementar(es) | Faixas: &gt;=75% ({audit['distribution']['high']}), 50-74% ({audit['distribution']['mid']}), &lt;50% ({audit['distribution']['low']})</dd>
-</dl>
-</div>
-""",
-            unsafe_allow_html=True,
-        )
+        if q_cli:
+            companies = [
+                c for c in companies
+                if q_cli in c["name"].lower()
+                or q_cli in c["nif"].lower()
+                or q_cli in (c.get("sector") or "").lower()
+            ]
 
-        st.markdown(f"#### {t['admin_sec_pipeline']}")
-        for st_item in audit["steps"]:
-            st.markdown(
-                f'<div class="benefit-item" style="margin-bottom:8px;">'
-                f'<strong>{html.escape(st_item["step"])}</strong>'
-                f'<span>{html.escape(st_item["detail"])}</span></div>',
-                unsafe_allow_html=True,
-            )
-
-        st.write("")
-        st.markdown(f"#### {t['admin_sec_drivers']}")
-        d1, d2 = st.columns(2, gap="medium")
-        with d1:
-            for nm, sc in audit["strongest_dims"]:
-                st.markdown(f'<div class="strength-item"><strong>{html.escape(nm)}</strong> — {sc:.0f}%</div>', unsafe_allow_html=True)
-        with d2:
-            for nm, sc in audit["weakest_dims"]:
-                st.markdown(f'<div class="risk-item"><strong>{html.escape(nm)}</strong> — {sc:.0f}%</div>', unsafe_allow_html=True)
-
-        st.write("")
-        st.markdown(f"#### {t['admin_sec_prompt']}")
-        with st.expander(t["admin_exp_prompt"], expanded=False):
-            if audit["prompt_instructions"]:
-                st.code(audit["prompt_instructions"], language="text")
-            else:
-                st.caption("Trace de prompt indisponível para análises anteriores à ativação do Modo Administrador.")
-        with st.expander(t["admin_exp_raw"], expanded=False):
-            st.json(audit_analysis["result"])
+        if not companies:
+            st.caption(t["admin_clients_empty"])
+        else:
+            for c in companies:
+                n_sims = counts_by_cid.get(int(c["id"]), 0)
+                col_info, col_meta, col_ed, col_del = st.columns([2.6, 1.5, 0.75, 0.75], vertical_alignment="center")
+                with col_info:
+                    st.markdown(
+                        f"**{c['name']}** (NIF `{c['nif']}`)  \n"
+                        f"<span class='small muted'>{html.escape(c['sector'] or 'N/D')} | CAE {html.escape(c['cae'] or 'N/D')} | {html.escape(c['contact_name'] or 'N/D')} ({html.escape(c['contact_email'] or 'N/D')})</span>",
+                        unsafe_allow_html=True,
+                    )
+                with col_meta:
+                    st.markdown(f"**{t['admin_sims_count'].format(n=n_sims)}**")
+                with col_ed:
+                    if st.button(t["btn_edit"], key=f"adm_cli_ed_{c['id']}", width="stretch"):
+                        st.session_state.admin_edit_company_id = c["id"]
+                        st.rerun()
+                with col_del:
+                    if st.button(t["btn_delete_report"], key=f"adm_cli_del_{c['id']}", width="stretch"):
+                        backend.delete_company(c["id"])
+                        if st.session_state.admin_edit_company_id == c["id"]:
+                            st.session_state.admin_edit_company_id = None
+                        st.rerun()
 
 
 def _render_about_page(t: dict[str, Any]) -> None:
@@ -1707,9 +1965,13 @@ def _render_about_page(t: dict[str, Any]) -> None:
         with c1:
             st.markdown(f"### {t['about_obj_title']}")
             st.write(t["about_obj_text"])
+            st.write("")
             st.markdown(f"### {t['about_how_title']}")
             st.write(t["about_how_text"])
         with c2:
+            st.markdown(f"### {t['about_riat_title']}")
+            st.write(t["about_riat_text"])
+            st.write("")
             st.markdown(f"### {t['about_sql_title']}")
             st.write(t["about_sql_text"])
 
@@ -1743,7 +2005,10 @@ _active_company = (
 )
 if st.session_state.active_company_id is not None and _active_company is None:
     st.session_state.active_company_id = None
-if _active_company is None and not st.session_state.is_admin and st.session_state.page in ("analyze", "reports", "result"):
+if st.session_state.is_admin:
+    if st.session_state.page not in ("admin", "admin_clients", "result"):
+        st.session_state.page = "admin"
+elif _active_company is None and st.session_state.page in ("analyze", "reports", "result", "admin", "admin_clients"):
     st.session_state.page = "client"
 
 _inject_styles(_theme)
@@ -1754,19 +2019,25 @@ _render_navbar(_logo_blue_uri, _active_company, st.session_state.page, _lang, _t
 _render_session_bar(_active_company, _t)
 
 _page = st.session_state.page
-if _page == "home":
-    _render_home_page(_logo_light_uri, _t)
-elif _page == "client":
-    _render_client_page(_t, _active_company)
-elif _page == "analyze" and _active_company is not None:
-    _render_analyze_page(_lang, _t, _active_company)
-elif _page == "result" and (_active_company is not None or st.session_state.is_admin):
-    _render_result_page(_logo_light_uri, _lang, _theme, _t, _active_company)
-elif _page == "reports" and _active_company is not None:
-    _render_reports_history_page(_t, _active_company)
-elif _page == "admin":
-    _render_admin_page(_lang, _t)
-elif _page == "about":
-    _render_about_page(_t)
+if st.session_state.is_admin:
+    if _page == "admin":
+        _render_admin_page(_lang, _t)
+    elif _page == "admin_clients":
+        _render_admin_clients_page(_t)
+    elif _page == "result":
+        _render_result_page(_logo_light_uri, _lang, _theme, _t, None)
+else:
+    if _page == "home":
+        _render_home_page(_logo_light_uri, _t)
+    elif _page == "client":
+        _render_client_page(_t, _active_company)
+    elif _page == "analyze" and _active_company is not None:
+        _render_analyze_page(_lang, _t, _active_company)
+    elif _page == "result" and _active_company is not None:
+        _render_result_page(_logo_light_uri, _lang, _theme, _t, _active_company)
+    elif _page == "reports" and _active_company is not None:
+        _render_reports_history_page(_t, _active_company)
+    elif _page == "about":
+        _render_about_page(_t)
 
 _render_footer(_logo_light_uri, _t)

@@ -227,6 +227,54 @@ def list_companies(db_path: Path | None = None) -> list[dict[str, Any]]:
         return [dict(r) for r in rows]
 
 
+def update_company_by_id(company_id: int, data: dict[str, Any], db_path: Path | None = None) -> dict[str, Any]:
+    """Atualiza uma empresa existente pelo ID (usado no CRUD do Modo Administrador)."""
+    nif = str(data.get("nif", "")).strip()
+    name = str(data.get("name", "")).strip()
+    if not nif or not name:
+        raise ValueError("NIF e Nome da empresa sao obrigatorios.")
+    now = _now_iso()
+    payload = {
+        "id": int(company_id),
+        "nif": nif,
+        "name": name,
+        "sector": str(data.get("sector", "")).strip(),
+        "cae": str(data.get("cae", "")).strip(),
+        "contact_name": str(data.get("contact_name", "")).strip(),
+        "contact_email": str(data.get("contact_email", "")).strip(),
+        "updated_at": now,
+    }
+    with _get_conn(db_path) as conn:
+        conflict = conn.execute(
+            "SELECT id FROM companies WHERE nif = ? AND id != ?", (nif, int(company_id))
+        ).fetchone()
+        if conflict:
+            raise ValueError("Ja existe outra empresa registada com esse NIF.")
+        conn.execute(
+            """
+            UPDATE companies
+            SET nif = :nif, name = :name, sector = :sector, cae = :cae,
+                contact_name = :contact_name, contact_email = :contact_email, updated_at = :updated_at
+            WHERE id = :id
+            """,
+            payload,
+        )
+        conn.commit()
+    updated = get_company_by_id(company_id, db_path)
+    if updated is None:
+        raise RuntimeError("Empresa nao encontrada.")
+    return updated
+
+
+def delete_company(company_id: int, db_path: Path | None = None) -> bool:
+    """Elimina uma empresa e todas as suas simulações/análises associadas."""
+    with _get_conn(db_path) as conn:
+        conn.execute("DELETE FROM analyses WHERE company_id = ?", (int(company_id),))
+        cur = conn.execute("DELETE FROM companies WHERE id = ?", (int(company_id),))
+        conn.commit()
+        return cur.rowcount > 0
+
+
 def _score_to_level(score: float) -> str:
     if score >= 75.0:
         return "high"
