@@ -10,6 +10,7 @@ import os
 import secrets
 import sqlite3
 import textwrap
+import time
 import xml.etree.ElementTree as ET
 import zipfile
 from contextlib import contextmanager
@@ -68,6 +69,15 @@ def get_gemini_config() -> tuple[str, str]:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip() or env_vals.get("GEMINI_API_KEY", "").strip()
     model = os.environ.get("GEMINI_MODEL", "").strip() or env_vals.get("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL
     return api_key, model
+
+
+def get_admin_password() -> str:
+    """Lê ADMIN_PASSWORD do ambiente ou .env (predefinição académica: riatotai-admin)."""
+    env_file = _read_env_file()
+    return (os.environ.get("ADMIN_PASSWORD") or env_file.get("ADMIN_PASSWORD") or "riatotai-admin").strip()
+
+
+_LAST_GEMINI_MODEL: str = DEFAULT_GEMINI_MODEL
 
 
 def is_gemini_configured() -> bool:
@@ -413,6 +423,8 @@ def _call_gemini_multimodal_json(parts: list[dict[str, Any]], timeout: int = 60)
             parsed = json.loads(raw_text)
             if not isinstance(parsed, dict):
                 raise ValueError("JSON devolvido pelo Gemini nao e um objeto.")
+            global _LAST_GEMINI_MODEL
+            _LAST_GEMINI_MODEL = m_name
             return parsed
         except Exception as exc:
             last_err = exc
@@ -522,52 +534,58 @@ def _fallback_analysis(
     recs = []
     if call_specifies_criteria:
         checks_spec = [
-            ("Objetivos e alinhamento com o aviso", ["objetivo", "aviso", "meta", "objective", "call"]),
-            ("Plano de trabalhos e cronograma", ["cronograma", "plano", "marco", "atividade", "timeline", "milestone"]),
-            ("Orçamento e viabilidade financeira", ["orcamento", "orçamento", "investimento", "budget", "viabilidade"]),
-            ("Inovação, TRL e diferenciação", ["inovacao", "inovação", "trl", "prototipo", "protótipo", "innovation"]),
-            ("Sustentabilidade ambiental / DNSH", ["dnsh", "carbono", "ambiental", "circular", "sustainability"]),
-            ("Ética, RGPD e impacto social", ["etica", "ética", "rgpd", "gdpr", "social", "inclusao", "inclusão"]),
+            ("Sustentabilidade ambiental / DNSH", ["dnsh", "carbono", "ambiental", "circular", "sustainability"], ["Environmental"]),
+            ("Ética, RGPD e direitos fundamentais", ["etica", "ética", "rgpd", "gdpr", "privacidade", "consentimento"], ["Ethical", "Legal"]),
+            ("Impacto social e inclusão de stakeholders", ["social", "inclusao", "inclusão", "stakeholder", "comunidade"], ["Social", "Inclusion"]),
+            ("Governança e gestão de riscos", ["governanca", "governança", "risco", "comite", "comité", "genero", "género"], ["Governance", "Anticipation"]),
+            ("Transparência e ciência aberta", ["transparencia", "transparência", "dados abertos", "fair", "open access"], ["Transparency"]),
         ]
         total = 0
-        for name, kws in checks_spec:
+        linked_keys_fb: set[str] = set()
+        for name, kws, rel_dims in checks_spec:
             hits = sum(1 for kw in kws if kw in prop_low)
             score = min(90, 25 + hits * 20) if proposal_text and not proposal_text.startswith("[PDF:") else 55
             total += score
+            linked_keys_fb.update(rel_dims)
             status = "cumprido" if score >= 70 else ("parcial" if score >= 45 else "em_falta")
             eligibility.append({
                 "requirement": name,
                 "status": status,
                 "note": (
-                    "Evidence detected in proposal text." if (is_en and status == "cumprido")
-                    else ("Evidencia detetada no texto da candidatura." if status == "cumprido"
-                          else ("Needs stronger detail and quantitative evidence." if is_en else "Necessita de maior detalhe e evidencias quantitativas."))
+                    "Responsible Innovation evidence detected in proposal text." if (is_en and status == "cumprido")
+                    else ("Evidência de Inovação Responsável detetada na candidatura." if status == "cumprido"
+                          else ("Needs stronger Responsible Innovation evidence." if is_en else "Necessita de maior evidência de Inovação Responsável."))
                 ),
             })
             criteria.append({
                 "criterion": name,
                 "weight": "N/D",
                 "score": score,
-                "evidence": "Topico abordado na candidatura." if not is_en else "Topic addressed in proposal.",
-                "gap": "" if score >= 70 else ("Reforcar indicadores mensuraveis e alinhamento com o edital." if not is_en else "Strengthen measurable KPIs and call alignment."),
+                "related_riat_dimensions": rel_dims,
+                "evidence": "Tópico de Inovação Responsável abordado na candidatura." if not is_en else "Responsible Innovation topic addressed in proposal.",
+                "gap": "" if score >= 70 else ("Reforçar indicadores mensuráveis de Inovação Responsável." if not is_en else "Strengthen measurable Responsible Innovation indicators."),
             })
             if score >= 70:
-                strengths.append(f"{name}: cobertura consistente no documento submetido.")
+                strengths.append(f"{name}: cobertura consistente de Inovação Responsável.")
             else:
                 recs.append({
                     "priority": "alta" if score < 45 else "media",
                     "criterion": name,
                     "section": name,
-                    "issue": f"Cobertura insuficiente em '{name}' face ao edital." if not is_en else f"Insufficient coverage of '{name}' against the call.",
+                    "issue": f"Cobertura insuficiente em '{name}' no domínio da Inovação Responsável." if not is_en else f"Insufficient Responsible Innovation coverage in '{name}'.",
                     "suggestion": (
-                        f"Adicionar subseccao dedicada a '{name}' com metas quantitativas, entregaveis e evidencia documental."
+                        f"Reforçar '{name}' com compromissos concretos, metas mensuráveis e evidências verificáveis."
                         if not is_en
-                        else f"Add a dedicated subsection for '{name}' with quantitative targets, deliverables, and documentary evidence."
+                        else f"Strengthen '{name}' with concrete commitments, measurable targets, and verifiable evidence."
                     ),
                 })
+        for d_item in riat_dims:
+            d_item["linked_to_call"] = d_item["dimension"] in linked_keys_fb
         overall = round(total / len(checks_spec), 1)
         eval_mode = "call_and_riat"
     else:
+        for d_item in riat_dims:
+            d_item["linked_to_call"] = False
         overall = round(sum(float(d["score"]) for d in riat_dims) / len(riat_dims), 1)
         eval_mode = "riat_only" if not has_call else "riat_only_no_call_criteria"
         lang_key = "EN" if is_en else "PT"
@@ -631,21 +649,39 @@ def _fallback_analysis(
     }
 
 
-def _normalize_riat_dimensions(raw_items: Any, lang: str) -> list[dict[str, Any]]:
+_RIAT_LABEL_LOOKUP: dict[str, str] = {
+    meta["label"][k].lower(): dim_key
+    for dim_key, meta in RIAT_DIMENSIONS.items()
+    for k in ("PT", "EN")
+}
+for _dk, _meta in RIAT_DIMENSIONS.items():
+    _RIAT_LABEL_LOOKUP[_dk.lower()] = _dk
+    _RIAT_LABEL_LOOKUP[_meta["code"].lower()] = _dk
+
+
+def _canonical_riat_key(raw_name: Any) -> str | None:
+    txt = str(raw_name or "").strip()
+    if not txt:
+        return None
+    if txt in RIAT_DIMENSIONS:
+        return txt
+    return _RIAT_LABEL_LOOKUP.get(txt.lower())
+
+
+def _normalize_riat_dimensions(
+    raw_items: Any,
+    lang: str,
+    linked_keys: set[str] | None = None,
+) -> list[dict[str, Any]]:
     """Garante que todas as 16 dimensões RIAT estão presentes na ordem canónica D01-D16."""
     is_en = lang == "EN"
+    linked_set = set(linked_keys or ())
     by_key: dict[str, dict[str, Any]] = {}
-    lookup_by_label = {
-        meta["label"][k].lower(): dim_key
-        for dim_key, meta in RIAT_DIMENSIONS.items()
-        for k in ("PT", "EN")
-    }
     if isinstance(raw_items, list):
         for item in raw_items:
             if not isinstance(item, dict):
                 continue
-            raw_name = str(item.get("dimension", "")).strip()
-            canonical = raw_name if raw_name in RIAT_DIMENSIONS else lookup_by_label.get(raw_name.lower())
+            canonical = _canonical_riat_key(item.get("dimension", ""))
             if canonical:
                 try:
                     sc = round(max(0.0, min(100.0, float(item.get("score", 0)))), 1)
@@ -656,6 +692,7 @@ def _normalize_riat_dimensions(raw_items: Any, lang: str) -> list[dict[str, Any]
                     "score": sc,
                     "evidence": str(item.get("evidence", "")).strip(),
                     "gap": str(item.get("gap", "")).strip(),
+                    "linked_to_call": bool(item.get("linked_to_call", False)) or (canonical in linked_set),
                 }
     normalized = []
     for dim_key in RIAT_DIMENSIONS:
@@ -667,8 +704,32 @@ def _normalize_riat_dimensions(raw_items: Any, lang: str) -> list[dict[str, Any]
                 "score": 0.0,
                 "evidence": "Not explicitly addressed in the proposal." if is_en else "Nao abordado explicitamente na candidatura.",
                 "gap": "Include concrete evidence for this RIAT dimension." if is_en else "Incluir evidencias concretas para esta dimensao RIAT.",
+                "linked_to_call": dim_key in linked_set,
             })
     return normalized
+
+
+def _describe_part(label: str, part: dict[str, Any] | None, preview: str = "") -> dict[str, Any]:
+    if part is None:
+        return {"label": label, "provided": False, "format": "N/D", "size": 0}
+    if "inline_data" in part:
+        b64_len = len(str(part["inline_data"].get("data", "")))
+        approx_bytes = int(b64_len * 0.75)
+        return {
+            "label": label,
+            "provided": True,
+            "format": f"PDF nativo ({part['inline_data'].get('mime_type', 'application/pdf')})",
+            "size": approx_bytes,
+            "preview": preview[:120],
+        }
+    txt = str(part.get("text", ""))
+    return {
+        "label": label,
+        "provided": True,
+        "format": "Texto / DOCX extraido",
+        "size": len(txt),
+        "preview": preview[:120],
+    }
 
 
 def analyze_proposal_against_call(
@@ -682,8 +743,26 @@ def analyze_proposal_against_call(
 ) -> tuple[dict[str, Any], str, str | None]:
     """Analisa a Candidatura face ao Edital (opcional) e às 16 dimensões RIAT via Gemini."""
     has_call = call_part is not None
+    t0 = time.perf_counter()
+    input_docs = [
+        _describe_part("Candidatura", proposal_part, proposal_preview),
+        _describe_part("Edital", call_part, call_preview),
+    ]
     if not is_gemini_configured():
-        return _fallback_analysis(call_preview, proposal_preview, lang, has_call=has_call), "fallback", None
+        fb = _fallback_analysis(call_preview, proposal_preview, lang, has_call=has_call)
+        fb["audit_trace"] = {
+            "timestamp_utc": _now_iso(),
+            "engine": "fallback",
+            "model_used": "local-heuristic-rules",
+            "temperature": None,
+            "response_mime_type": "local/dict",
+            "elapsed_seconds": round(time.perf_counter() - t0, 2),
+            "has_call": has_call,
+            "input_documents": input_docs,
+            "prompt_instructions": "Modo local heuristico (sem chamada a Gemini API).",
+            "fallback_reason": "GEMINI_API_KEY nao configurada.",
+        }
+        return fb, "fallback", None
 
     is_en = lang == "EN"
     lang_name = "English" if is_en else "Portugues de Portugal"
@@ -708,32 +787,42 @@ def analyze_proposal_against_call(
         docs_desc = (
             "You will receive:\n"
             "1. DOCUMENT 1: The Funding Call / Tender Notice (Edital / Aviso do Concurso).\n"
-            "2. DOCUMENT 2: The Candidate's Proposal / Application (Candidatura).\n"
-            "3. DOCUMENT 3 (optional): The INESC TEC RIAT maturity assessment output.\n\n"
+            "2. DOCUMENT 2: The Candidate's Proposal / Application (Candidatura).\n\n"
             + validation_block
-            + "TASK (ONLY IF DOCUMENT VALIDATION PASSES):\n"
-            "First, inspect Document 1 carefully to check whether it explicitly specifies official merit/evaluation criteria.\n"
-            "A) Official Funding Call Evaluation:\n"
-            "   - If Document 1 EXPLICITLY defines official merit/evaluation criteria, evaluate the Proposal against EVERY one of those criteria in `criteria_evaluation`.\n"
-            "   - If Document 1 does NOT specify explicit evaluation criteria, you MUST return `criteria_evaluation` as an empty list `[]` (DO NOT invent generic criteria!).\n"
-            "   - Populate `eligibility_checks` ONLY with explicit mandatory eligibility requirements found in Document 1 (or `[]` if none are stated).\n"
-            "B) 16 RIAT Dimensions Evaluation (ALWAYS REQUIRED WHEN VALID):\n"
-            f"   - Score the Proposal across ALL 16 Responsible Innovation (RIAT) dimensions ({riat_keys_str}), identifying explicit evidence and concrete gaps for each.\n"
-            "   - If `criteria_evaluation` is empty (because Document 1 does not specify evaluation criteria), base `overall_score` and `recommendations` exclusively on the 16 RIAT dimensions.\n"
-            "Do NOT include UN SDGs. Cite specific gaps or sections and give actionable improvement recommendations to maximize approval chances.\n\n"
+            + "STRICT SCOPE — RESPONSIBLE INNOVATION (RIAT) ONLY:\n"
+            "Your ONLY mandate is to evaluate the proposal strictly from the perspective of Responsible Innovation (the 16 RIAT Dimensions: "
+            f"{riat_keys_str}).\n"
+            "- DO NOT evaluate general document structure, writing style, formatting, or generic funding-call criteria that are NOT related to Responsible Innovation.\n\n"
+            "TASK (ONLY IF DOCUMENT VALIDATION PASSES):\n"
+            "A) Funding Call Criteria Related to Responsible Innovation (RIAT):\n"
+            "   - Inspect Document 1 and identify ONLY the official evaluation criteria that directly relate to one or more of the 16 Responsible Innovation (RIAT) dimensions.\n"
+            "   - IGNORE any call criteria that have no direct relation to Responsible Innovation (such as pure statistical soundness, scientific novelty, formatting, or administrative eligibility).\n"
+            "   - For each RIAT-related call criterion found, evaluate the Proposal against it in `criteria_evaluation` and list the mapped canonical RIAT dimension key(s) in `related_riat_dimensions`.\n"
+            "   - If Document 1 has NO evaluation criteria related to Responsible Innovation (or specifies no evaluation criteria), return `criteria_evaluation` as an empty list `[]`.\n"
+            "   - For `eligibility_checks`: include ONLY mandatory requirements from Document 1 that DIRECTLY belong to Responsible Innovation (e.g., DNSH / environmental compliance, Ethics / GDPR / participant consent, Gender Equality Plan, Open Science / FAIR data, mandatory non-academic stakeholder engagement). STRICTLY EXCLUDE administrative, formatting, anonymization (e.g., triple-blind), budget cap, or pure statistical/methodological rules (e.g., quantitative data). If Document 1 has NO mandatory Responsible Innovation requirements, return `eligibility_checks` as `[]`.\n"
+            "B) Complete 16 RIAT Dimensions Evaluation (ALWAYS REQUIRED WHEN VALID):\n"
+            f"   - Evaluate the Proposal across ALL 16 Responsible Innovation (RIAT) dimensions ({riat_keys_str}):\n"
+            "     1. Mark `linked_to_call: true` for dimensions directly connected to the RIAT-related criteria found in Document 1.\n"
+            "     2. Mark `linked_to_call: false` for all remaining RIAT dimensions that had no direct relation to the call's criteria, still evaluating them thoroughly.\n"
+            "C) Responsible Innovation Strengths, Weaknesses/Risks & Priority Improvement Plan:\n"
+            "   - EVERY item in `strengths` and `risks` MUST focus STRICTLY on Responsible Innovation (referencing the relevant RIAT dimension, e.g., 'D10 Social: ...', 'D08 Ethical: ...'). DO NOT comment on general statistical sampling, scientific novelty, or general proposal formatting.\n"
+            "   - Every item in `recommendations` MUST focus strictly on strengthening Responsible Innovation compliance (either the RIAT-related call criteria or the 16 RIAT dimensions) to maximize funding approval probability.\n"
+            "   - DO NOT include recommendations about document structure, formatting, aesthetics, or non-RIAT administrative/generic criteria. Do NOT include UN SDGs.\n\n"
         )
     else:
         docs_desc = (
             "You will receive:\n"
-            "1. DOCUMENT 1: The Candidate's Proposal / Application (Candidatura). (NO Funding Call / Tender Notice was provided.)\n"
-            "2. DOCUMENT 2 (optional): The INESC TEC RIAT maturity assessment output.\n\n"
+            "1. DOCUMENT 1: The Candidate's Proposal / Application (Candidatura). (NO Funding Call / Tender Notice was provided.)\n\n"
             + validation_block
-            + "TASK (ONLY IF DOCUMENT VALIDATION PASSES):\n"
+            + "STRICT SCOPE — RESPONSIBLE INNOVATION (RIAT) ONLY:\n"
+            "Your ONLY mandate is to evaluate the proposal strictly from the perspective of Responsible Innovation (the 16 RIAT Dimensions).\n"
+            "- DO NOT evaluate general document structure, writing style, statistical methodology, or formatting.\n\n"
+            "TASK (ONLY IF DOCUMENT VALIDATION PASSES):\n"
             "Because NO Funding Call / Tender Notice was uploaded, evaluate the Proposal EXCLUSIVELY using the 16 RIAT Dimensions:\n"
-            f"- Score the Proposal across ALL 16 Responsible Innovation (RIAT) dimensions ({riat_keys_str}), identifying explicit evidence and concrete gaps for each.\n"
-            "- You MUST return `criteria_evaluation` as an empty list `[]` and `eligibility_checks` as an empty list `[]` (DO NOT invent call criteria).\n"
-            "- Base `overall_score`, `approval_outlook`, `strengths`, `risks`, and `recommendations` on the 16 RIAT dimensions and proposal readiness.\n"
-            "Do NOT include UN SDGs. Cite specific gaps or proposal sections and give actionable improvement recommendations.\n\n"
+            f"- Score the Proposal across ALL 16 Responsible Innovation (RIAT) dimensions ({riat_keys_str}), with `linked_to_call: false` for all 16.\n"
+            "- You MUST return `criteria_evaluation` as an empty list `[]` and `eligibility_checks` as an empty list `[]`.\n"
+            "- EVERY item in `strengths`, `risks`, and `recommendations` MUST focus strictly on the 16 Responsible Innovation (RIAT) dimensions (referencing the relevant RIAT dimension, e.g., 'D09 Environmental: ...').\n"
+            "- DO NOT suggest document structure, formatting, aesthetic, or non-RIAT tweaks. Do NOT include UN SDGs.\n\n"
         )
 
     instructions = (
@@ -759,16 +848,16 @@ def analyze_proposal_against_call(
         '  "overall_score": 0 to 100 (integer/float estimating current alignment and readiness),\n'
         '  "approval_outlook": "2-3 concise sentences summarizing readiness and main blockers",\n'
         '  "eligibility_checks": [\n'
-        '    {"requirement": "Mandatory requirement from the call", "status": "cumprido" | "parcial" | "em_falta", "note": "Short justification"}\n'
+        '    {"requirement": "Mandatory Responsible Innovation requirement from Document 1 ONLY (e.g. DNSH, Ethics/GDPR, Gender Equality, Open Science, Stakeholder engagement)", "status": "cumprido" | "parcial" | "em_falta", "note": "Short justification"}\n'
         "  ],\n"
         '  "criteria_evaluation": [\n'
-        '    {"criterion": "Official merit/evaluation criterion from Document 1", "weight": "e.g. 30% or N/D", "score": 0 to 100, "evidence": "What the proposal already shows", "gap": "What is missing or weak"}\n'
+        '    {"criterion": "Official call criterion related to Responsible Innovation (RIAT)", "weight": "e.g. 30% or N/D", "score": 0 to 100, "related_riat_dimensions": ["Environmental", "Social"], "evidence": "What the proposal already shows", "gap": "What is missing or weak"}\n'
         "  ],\n"
         '  "riat_dimensions": [\n'
-        '    {"dimension": "Exact English key from the 16 RIAT dimensions list", "score": 0 to 100, "evidence": "Short evidence found in proposal/RIAT", "gap": "Short gap or empty string if >= 80"}\n'
+        '    {"dimension": "Exact English key from the 16 RIAT dimensions list", "score": 0 to 100, "linked_to_call": true | false, "evidence": "Short evidence found in proposal", "gap": "Short gap or empty string if >= 80"}\n'
         "  ],\n"
-        '  "strengths": ["Concrete strength 1", "Concrete strength 2"],\n'
-        '  "risks": ["Concrete rejection/penalty risk 1", "Concrete risk 2"],\n'
+        '  "strengths": ["Responsible Innovation strength citing the RIAT dimension (e.g., D10 Social: ...)"],\n'
+        '  "risks": ["Responsible Innovation weakness/risk citing the RIAT dimension (e.g., D08 Ethical: ...)"],\n'
         '  "recommendations": [\n'
         '    {"priority": "alta" | "media" | "baixa", "criterion": "Related call criterion or RIAT dimension", "section": "Proposal section to edit", "issue": "Exact weakness found", "suggestion": "Actionable improvement or text to add"}\n'
         "  ]\n"
@@ -825,8 +914,30 @@ def analyze_proposal_against_call(
         parsed.setdefault("call_summary", {})
         parsed.setdefault("approval_outlook", "")
         parsed.setdefault("eligibility_checks", [])
-        parsed.setdefault("criteria_evaluation", [])
-        parsed["riat_dimensions"] = _normalize_riat_dimensions(parsed.get("riat_dimensions"), lang)
+        raw_criteria = parsed.get("criteria_evaluation") or []
+        linked_dim_keys: set[str] = set()
+        cleaned_criteria: list[dict[str, Any]] = []
+        if has_call and isinstance(raw_criteria, list):
+            for c_item in raw_criteria:
+                if not isinstance(c_item, dict):
+                    continue
+                rel_raw = c_item.get("related_riat_dimensions") or []
+                rel_clean: list[str] = []
+                if isinstance(rel_raw, list):
+                    for rk in rel_raw:
+                        ck = _canonical_riat_key(rk)
+                        if ck and ck not in rel_clean:
+                            rel_clean.append(ck)
+                            linked_dim_keys.add(ck)
+                c_copy = dict(c_item)
+                c_copy["related_riat_dimensions"] = rel_clean
+                cleaned_criteria.append(c_copy)
+        parsed["criteria_evaluation"] = cleaned_criteria
+        parsed["riat_dimensions"] = _normalize_riat_dimensions(
+            parsed.get("riat_dimensions"),
+            lang,
+            linked_keys=linked_dim_keys if has_call else None,
+        )
         parsed.setdefault("strengths", [])
         parsed.setdefault("risks", [])
         parsed.setdefault("recommendations", [])
@@ -835,23 +946,56 @@ def analyze_proposal_against_call(
             parsed["evaluation_mode"] = "riat_only"
             parsed["criteria_evaluation"] = []
             parsed["eligibility_checks"] = []
+            for d_item in parsed["riat_dimensions"]:
+                d_item["linked_to_call"] = False
             parsed["call_summary"] = {
-                "call_name": "No funding call provided (RIAT Evaluation)" if is_en else "Sem edital submetido (Avaliacao RIAT)",
+                "call_name": "No funding call provided (RIAT Evaluation)" if is_en else "Sem edital submetido (Avaliação RIAT)",
                 "funding_entity": "N/D",
                 "key_focus": (
                     "Evaluation performed exclusively against the 16 RIAT dimensions."
                     if is_en
-                    else "Avaliacao realizada exclusivamente segundo as 16 dimensoes RIAT."
+                    else "Avaliação realizada exclusivamente segundo as 16 dimensões RIAT."
                 ),
             }
         elif not parsed["criteria_evaluation"]:
             parsed["evaluation_mode"] = "riat_only_no_call_criteria"
+            for d_item in parsed["riat_dimensions"]:
+                d_item["linked_to_call"] = False
         else:
             parsed["evaluation_mode"] = "call_and_riat"
 
+        parsed["audit_trace"] = {
+            "timestamp_utc": _now_iso(),
+            "engine": "gemini",
+            "model_used": _LAST_GEMINI_MODEL,
+            "temperature": 0.25,
+            "response_mime_type": "application/json",
+            "elapsed_seconds": round(time.perf_counter() - t0, 2),
+            "has_call": has_call,
+            "input_documents": input_docs,
+            "prompt_instructions": instructions,
+            "linked_riat_count": sum(1 for d in parsed["riat_dimensions"] if d.get("linked_to_call")),
+            "complementary_riat_count": sum(1 for d in parsed["riat_dimensions"] if not d.get("linked_to_call")),
+            "criteria_retained_count": len(parsed["criteria_evaluation"]),
+            "eligibility_retained_count": len(parsed["eligibility_checks"]),
+        }
+
         return parsed, "gemini", None
     except Exception as exc:
-        return _fallback_analysis(call_preview, proposal_preview, lang, has_call=has_call), "fallback", str(exc)
+        fb = _fallback_analysis(call_preview, proposal_preview, lang, has_call=has_call)
+        fb["audit_trace"] = {
+            "timestamp_utc": _now_iso(),
+            "engine": "fallback",
+            "model_used": "local-heuristic-rules",
+            "temperature": None,
+            "response_mime_type": "local/dict",
+            "elapsed_seconds": round(time.perf_counter() - t0, 2),
+            "has_call": has_call,
+            "input_documents": input_docs,
+            "prompt_instructions": instructions,
+            "fallback_reason": str(exc),
+        }
+        return fb, "fallback", str(exc)
 
 
 # --- EXEMPLO DE DEMONSTRAÇÃO (EDITAL + CANDIDATURA + RIAT) ---
@@ -1352,31 +1496,6 @@ def generate_analysis_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
     pdf.y = pdf.PAGE_H - 112.0
 
     # --- LINHA SUPERIOR EM 2 CARTÕES (SCORE RING + IDENTIFICAÇÃO) ---
-    top_h = 132.0
-    left_w = 164.0
-    gap = 12.0
-    right_w = w_usable - left_w - gap
-    card_y = pdf.y - top_h
-
-    # Cartão esquerdo: Score Ring + Pill de Nível
-    pdf.rounded_rect(pdf.MARGIN, card_y, left_w, top_h, r=9.0, fill_rgb=white, stroke_rgb=border, line_w=0.8)
-    ring_cx = pdf.MARGIN + left_w / 2.0
-    ring_cy = card_y + 78.0
-    pdf.arc_ring(ring_cx, ring_cy, 36.0, float(analysis["overall_score"]), stroke_w=6.8, fg_rgb=lvl_rgb)
-    pdf.text_centered(ring_cx, ring_cy - 3.0, f"{analysis['overall_score']:.0f}%", size=17.5, bold=True, rgb=ink)
-    pdf.text_centered(ring_cx, ring_cy - 15.0, "alignment" if is_en else "alinhamento", size=6.8, rgb=muted)
-
-    badge_txt = f"{'LEVEL' if is_en else 'NÍVEL'}: {lvl_name}"
-    badge_w = 112.0
-    pdf.rounded_rect(ring_cx - badge_w / 2.0, card_y + 12.0, badge_w, 19.0, r=9.5, fill_rgb=lvl_rgb)
-    pdf.text_centered(ring_cx, card_y + 18.2, badge_txt, size=8.5, bold=True, rgb=white)
-
-    # Cartão direito: Identificação da Análise
-    rx = pdf.MARGIN + left_w + gap
-    pdf.rounded_rect(rx, card_y, right_w, top_h, r=9.0, fill_rgb=white, stroke_rgb=border, line_w=0.8)
-    pdf.text(rx + 14, card_y + top_h - 19, "Analysis Identification" if is_en else "Identificação da Análise", size=10.2, bold=True, rgb=navy)
-    pdf.line(rx + 14, card_y + top_h - 24, rx + right_w - 14, card_y + top_h - 24, stroke_rgb=border, line_w=0.5)
-
     call_sum = res.get("call_summary") or {}
     doc_parts = [d for d in (analysis["call_filename"], analysis["proposal_filename"], analysis["riat_filename"]) if d]
     docs_str = " + ".join(doc_parts) if doc_parts else "N/D"
@@ -1389,13 +1508,42 @@ def generate_analysis_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
         ("Documents" if is_en else "Documentos", docs_str),
         ("AI Engine" if is_en else "Motor IA", engine_lbl),
     ]
-    my = card_y + top_h - 38.0
-    for k, v in meta_rows:
-        pdf.text(rx + 14, my, f"{k}:", size=8.2, bold=True, rgb=muted)
-        pdf.text(rx + 84, my, v[:48], size=8.2, rgb=ink)
-        my -= 15.2
+    wrapped_meta = [(k, textwrap.wrap(v, width=48) or ["N/D"]) for k, v in meta_rows]
+    meta_content_h = sum(len(lines) * 10.6 + 4.2 for _, lines in wrapped_meta)
+    top_h = max(134.0, 38.0 + meta_content_h)
+    left_w = 164.0
+    gap = 12.0
+    right_w = w_usable - left_w - gap
+    card_y = pdf.y - top_h
 
-    pdf.y = card_y - 12.0
+    # Cartão esquerdo: Score Ring + Pill de Nível
+    pdf.rounded_rect(pdf.MARGIN, card_y, left_w, top_h, r=9.0, fill_rgb=white, stroke_rgb=border, line_w=0.8)
+    ring_cx = pdf.MARGIN + left_w / 2.0
+    ring_cy = card_y + (top_h / 2.0) + 13.0
+    pdf.arc_ring(ring_cx, ring_cy, 36.0, float(analysis["overall_score"]), stroke_w=6.8, fg_rgb=lvl_rgb)
+    pdf.text_centered(ring_cx, ring_cy - 3.0, f"{analysis['overall_score']:.0f}%", size=17.5, bold=True, rgb=ink)
+    pdf.text_centered(ring_cx, ring_cy - 15.0, "alignment" if is_en else "alinhamento", size=6.8, rgb=muted)
+
+    badge_txt = f"{'LEVEL' if is_en else 'NÍVEL'}: {lvl_name}"
+    badge_w = 112.0
+    pdf.rounded_rect(ring_cx - badge_w / 2.0, card_y + 13.0, badge_w, 19.0, r=9.5, fill_rgb=lvl_rgb)
+    pdf.text_centered(ring_cx, card_y + 19.2, badge_txt, size=8.5, bold=True, rgb=white)
+
+    # Cartão direito: Identificação da Análise (sem truncar nomes longos)
+    rx = pdf.MARGIN + left_w + gap
+    pdf.rounded_rect(rx, card_y, right_w, top_h, r=9.0, fill_rgb=white, stroke_rgb=border, line_w=0.8)
+    pdf.text(rx + 14, card_y + top_h - 19, "Analysis Identification" if is_en else "Identificação da Análise", size=10.2, bold=True, rgb=navy)
+    pdf.line(rx + 14, card_y + top_h - 24, rx + right_w - 14, card_y + top_h - 24, stroke_rgb=border, line_w=0.5)
+
+    my = card_y + top_h - 38.0
+    for k, lines in wrapped_meta:
+        pdf.text(rx + 14, my, f"{k}:", size=8.2, bold=True, rgb=muted)
+        for ln in lines:
+            pdf.text(rx + 84, my, ln, size=8.2, rgb=ink)
+            my -= 10.6
+        my -= 4.2
+
+    pdf.y = card_y - 14.0
 
     # --- CAIXA DE SÍNTESE EXECUTIVA IA (ESPELHO DA .ai-box DO SITE) ---
     outlook_txt = str(res.get("approval_outlook") or "").strip()
@@ -1424,7 +1572,7 @@ def generate_analysis_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
             pdf.text(pdf.MARGIN + 15, cur_y, ln, size=8.4, rgb=(0.74, 0.89, 0.96))
             cur_y -= 11.2
     pdf.text(pdf.MARGIN + 15, box_y + 9.0, note_txt, size=7.4, rgb=(0.56, 0.78, 0.89))
-    pdf.y = box_y - 16.0
+    pdf.y = box_y - 18.0
 
     # --- SECÇÕES DE AVALIAÇÃO ---
     criteria = res.get("criteria_evaluation") or []
@@ -1443,7 +1591,7 @@ def generate_analysis_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
             else f"{sec_num}. Avaliação das 16 Dimensões RIAT"
         )
         # Mantém cabeçalho + radar + 16 barras juntos num bloco limpo
-        pdf.ensure_space(272)
+        pdf.ensure_space(274)
         pdf.section_heading(sec_title, badge=badge)
 
         panel_h = 236.0
@@ -1492,7 +1640,74 @@ def generate_analysis_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
             pdf.text_right(pdf.MARGIN + w_usable - 10.0, row_y, f"{sc:.0f}%", size=7.6, bold=True, rgb=ink)
             row_y -= 13.7
 
-        pdf.y = panel_y - 14.0
+        pdf.y = panel_y - 22.0
+
+    def _draw_riat_details_section(sec_num: int) -> None:
+        if not riat_dims:
+            return
+        lang_key = "EN" if is_en else "PT"
+
+        def _riat_card_metrics(it: dict[str, Any]) -> tuple[list[str], list[str], float]:
+            ev_t = str(it.get("evidence", "")).strip()
+            gp_t = str(it.get("gap", "")).strip()
+            ev_l = textwrap.wrap(f"{'Evidence found:' if is_en else 'Evidência encontrada:'} {ev_t}", width=92) if ev_t else []
+            gp_l = textwrap.wrap(f"{'Detected gap:' if is_en else 'Lacuna detetada:'} {gp_t}", width=92) if gp_t else []
+            h = 25.0 + len(ev_l) * 10.4 + len(gp_l) * 10.4 + (3.0 if (ev_l and gp_l) else 0.0)
+            return ev_l, gp_l, h
+
+        _, _, first_h = _riat_card_metrics(riat_dims[0])
+        pdf.ensure_space(first_h + 46.0)
+        sub_title = (
+            f"{sec_num}. Detailed Evidence and Gaps for the 16 RIAT Dimensions"
+            if is_en
+            else f"{sec_num}. Evidências e Lacunas Detalhadas das 16 Dimensões RIAT"
+        )
+        pdf.section_heading(sub_title)
+
+        for item in riat_dims:
+            dk = str(item.get("dimension", ""))
+            meta = RIAT_DIMENSIONS.get(dk)
+            lbl = f"{meta['code']} - {meta['label'][lang_key]}" if meta else dk
+            sc = max(0.0, min(100.0, float(item.get("score", 0))))
+            bcol = lvl_colors["high"] if sc >= 75 else (lvl_colors["mid"] if sc >= 50 else lvl_colors["low"])
+            bg_soft = lvl_soft["high"] if sc >= 75 else (lvl_soft["mid"] if sc >= 50 else lvl_soft["low"])
+            ev_lines, gap_lines, dh = _riat_card_metrics(item)
+            pdf.ensure_space(dh + 7.0)
+            dy_bot = pdf.y - dh
+            pdf.rounded_rect(pdf.MARGIN, dy_bot, w_usable, dh, r=6.5, fill_rgb=surface, stroke_rgb=border, line_w=0.55)
+            pdf.rounded_rect(pdf.MARGIN, dy_bot, 3.8, dh, r=1.8, fill_rgb=bcol)
+
+            hdr_y = pdf.y - 14.5
+            pdf.text(pdf.MARGIN + 12, hdr_y, lbl, size=8.8, bold=True, rgb=navy)
+            pill_w_sc = 38.0
+            pill_x_sc = pdf.MARGIN + w_usable - pill_w_sc - 8.0
+            pdf.rounded_rect(pill_x_sc, hdr_y - 3.2, pill_w_sc, 13.0, r=6.5, fill_rgb=bg_soft, stroke_rgb=bcol, line_w=0.4)
+            pdf.text_centered(pill_x_sc + pill_w_sc / 2.0, hdr_y + 0.5, f"{sc:.0f}%", size=7.6, bold=True, rgb=bcol)
+            if criteria:
+                is_linked = bool(item.get("linked_to_call", False))
+                tag_txt = (
+                    ("Linked to Call" if is_en else "Relacionada com o Edital")
+                    if is_linked
+                    else ("Complementary RIAT" if is_en else "RIAT Complementar")
+                )
+                tag_w = max(84.0, pdf._approx_width(tag_txt, 6.8, bold=True) + 12.0)
+                tag_x = pill_x_sc - tag_w - 6.0
+                tag_bg = soft if is_linked else (0.93, 0.94, 0.95)
+                tag_fg = primary_dark if is_linked else muted
+                pdf.rounded_rect(tag_x, hdr_y - 3.2, tag_w, 13.0, r=6.5, fill_rgb=tag_bg)
+                pdf.text_centered(tag_x + tag_w / 2.0, hdr_y + 0.6, tag_txt, size=6.8, bold=True, rgb=tag_fg)
+
+            ty = hdr_y - 13.0
+            for ln in ev_lines:
+                pdf.text(pdf.MARGIN + 12, ty, ln, size=8.0, rgb=ink)
+                ty -= 10.4
+            if ev_lines and gap_lines:
+                ty -= 2.5
+            for ln in gap_lines:
+                pdf.text(pdf.MARGIN + 12, ty, ln, size=8.0, rgb=(0.55, 0.22, 0.25))
+                ty -= 10.4
+            pdf.y = dy_bot - 7.0
+        pdf.y -= 16.0
 
     sec_idx = 1
 
@@ -1500,9 +1715,9 @@ def generate_analysis_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
     if not criteria:
         if eval_mode == "riat_only_no_call_criteria":
             info_msg = (
-                "The uploaded funding call does not specify official evaluation criteria. Evaluation was performed exclusively against the 16 RIAT Dimensions."
+                "The uploaded funding call does not specify criteria directly related to the 16 Responsible Innovation (RIAT) dimensions. Evaluation was performed exclusively against the 16 RIAT Dimensions."
                 if is_en
-                else "O edital submetido não especifica critérios oficiais de avaliação. A avaliação foi efetuada exclusivamente segundo as 16 Dimensões RIAT."
+                else "O edital submetido não apresenta critérios diretamente relacionados com as 16 Dimensões de Inovação Responsável (RIAT). A avaliação foi efetuada com base nas 16 Dimensões RIAT."
             )
         else:
             info_msg = (
@@ -1519,59 +1734,123 @@ def generate_analysis_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
         for ln in info_lines:
             pdf.text(pdf.MARGIN + 12, cy, ln, size=8.5, bold=True, rgb=primary_dark)
             cy -= 11.5
-        pdf.y = iy - 12.0
+        pdf.y = iy - 28.0
 
         _draw_riat_section(sec_idx)
         sec_idx += 1
     else:
-        # Critérios Oficiais do Edital em cartões limpos
+        # Critérios Oficiais do Edital em cartões limpos (sem truncar nomes)
+        def _crit_card_metrics(it: dict[str, Any]) -> tuple[list[str], list[str], list[str], list[str], float]:
+            w_t = f" ({it['weight']})" if it.get("weight") and it.get("weight") != "N/D" else ""
+            cn_l = textwrap.wrap(f"{it.get('criterion', '')}{w_t}", width=48) or [""]
+            rel_keys = it.get("related_riat_dimensions") or []
+            lang_k = "EN" if is_en else "PT"
+            rel_names = [
+                f"{RIAT_DIMENSIONS[rk]['code']} {RIAT_DIMENSIONS[rk]['label'][lang_k]}"
+                for rk in rel_keys if rk in RIAT_DIMENSIONS
+            ]
+            rel_l = textwrap.wrap(
+                f"{'Related RIAT dimensions:' if is_en else 'Dimensões RIAT associadas:'} {', '.join(rel_names)}",
+                width=92,
+            ) if rel_names else []
+            ev_t = str(it.get("evidence", "")).strip()
+            gp_t = str(it.get("gap", "")).strip()
+            ev_l = textwrap.wrap(f"{'Evidence found:' if is_en else 'Evidência encontrada:'} {ev_t}", width=92) if ev_t else []
+            gp_l = textwrap.wrap(f"{'Detected gap:' if is_en else 'Lacuna detetada:'} {gp_t}", width=92) if gp_t else []
+            h = (
+                18.0
+                + len(cn_l) * 11.5
+                + len(rel_l) * 10.4
+                + len(ev_l) * 10.6
+                + len(gp_l) * 10.6
+                + (5.0 if (rel_l or ev_l or gp_l) else 0.0)
+                + (2.5 if (ev_l and gp_l) else 0.0)
+            )
+            return cn_l, rel_l, ev_l, gp_l, h
+
+        _, _, _, _, first_ch = _crit_card_metrics(criteria[0])
+        if len(criteria) >= 3:
+            pdf.ensure_space(190.0)
+        else:
+            pdf.ensure_space(first_ch + 46.0)
         pdf.section_heading(
-            f"{sec_idx}. Evaluation by Official Funding Call Criteria"
+            f"{sec_idx}. Call Criteria Related to Responsible Innovation (RIAT)"
             if is_en
-            else f"{sec_idx}. Avaliação por Critérios Oficiais do Edital"
+            else f"{sec_idx}. Critérios do Edital Relacionados com Inovação Responsável (RIAT)"
         )
         sec_idx += 1
+
+        if len(criteria) >= 3:
+            # Gráfico radar vetorial dos critérios do edital (espelho do gráfico do site)
+            c_codes = [f"C{i}" for i in range(1, len(criteria) + 1)]
+            c_scores = [max(0.0, min(100.0, float(c.get("score", 0)))) for c in criteria]
+            c_panel_h = max(148.0, 24.0 + len(criteria) * 16.0)
+            c_panel_y = pdf.y - c_panel_h
+            pdf.rounded_rect(pdf.MARGIN, c_panel_y, w_usable, c_panel_h, r=8.0, fill_rgb=white, stroke_rgb=border, line_w=0.65)
+            pdf.draw_radar_16(pdf.MARGIN + 92.0, c_panel_y + c_panel_h / 2.0, 52.0, c_codes, c_scores, benchmark=75.0)
+            div_cx = pdf.MARGIN + 184.0
+            pdf.line(div_cx, c_panel_y + 12.0, div_cx, c_panel_y + c_panel_h - 12.0, stroke_rgb=border, line_w=0.5)
+            ly_c = c_panel_y + c_panel_h - 20.0
+            for idx_c, item_c in enumerate(criteria, start=1):
+                sc_c = max(0.0, min(100.0, float(item_c.get("score", 0))))
+                bcol_c = lvl_colors["high"] if sc_c >= 75 else (lvl_colors["mid"] if sc_c >= 50 else lvl_colors["low"])
+                w_c = f" ({item_c['weight']})" if item_c.get("weight") and item_c.get("weight") != "N/D" else ""
+                lbl_c = f"C{idx_c}: {item_c.get('criterion', '')}{w_c}"
+                pdf.text(div_cx + 12.0, ly_c, lbl_c[:52], size=8.0, bold=True, rgb=ink)
+                pdf.text_right(pdf.MARGIN + w_usable - 12.0, ly_c, f"{sc_c:.0f}%", size=8.0, bold=True, rgb=bcol_c)
+                ly_c -= 16.0
+            pdf.y = c_panel_y - 12.0
+
         for item in criteria:
             sc = max(0.0, min(100.0, float(item.get("score", 0))))
             bcol = lvl_colors["high"] if sc >= 75 else (lvl_colors["mid"] if sc >= 50 else lvl_colors["low"])
-            w_txt = f" ({item['weight']})" if item.get("weight") and item.get("weight") != "N/D" else ""
-            cname = f"{item.get('criterion', '')}{w_txt}"
-            ev_lines = textwrap.wrap(f"{'Evidence:' if is_en else 'Evidência:'} {item['evidence']}", width=90) if item.get("evidence") else []
-            gap_lines = textwrap.wrap(f"{'Gap:' if is_en else 'Lacuna:'} {item['gap']}", width=90) if item.get("gap") else []
-            ch = 32.0 + len(ev_lines) * 10.6 + len(gap_lines) * 10.6 + (4.0 if (ev_lines or gap_lines) else 0.0)
-            pdf.ensure_space(ch + 6)
+            cn_lines, rel_lines, ev_lines, gap_lines, ch = _crit_card_metrics(item)
+            pdf.ensure_space(ch + 8)
             cy_bot = pdf.y - ch
             pdf.rounded_rect(pdf.MARGIN, cy_bot, w_usable, ch, r=7.0, fill_rgb=surface, stroke_rgb=border, line_w=0.6)
             pdf.rounded_rect(pdf.MARGIN, cy_bot, 4.0, ch, r=2.0, fill_rgb=bcol)
 
             top_line_y = pdf.y - 15.0
-            pdf.text(pdf.MARGIN + 12, top_line_y, cname[:46], size=9.2, bold=True, rgb=ink)
-            bar_x = pdf.MARGIN + 275.0
-            bar_w = 185.0
+            bar_x = pdf.MARGIN + 282.0
+            bar_w = 178.0
             pdf.rounded_rect(bar_x, top_line_y - 0.5, bar_w, 7.5, r=3.7, fill_rgb=(0.89, 0.92, 0.94))
             if sc > 1.0:
                 pdf.rounded_rect(bar_x, top_line_y - 0.5, max(7.0, bar_w * (sc / 100.0)), 7.5, r=3.7, fill_rgb=bcol)
             pdf.text_right(pdf.MARGIN + w_usable - 10.0, top_line_y, f"{sc:.0f}%", size=9.2, bold=True, rgb=bcol)
 
-            ty = top_line_y - 14.0
+            ty = top_line_y
+            for ln in cn_lines:
+                pdf.text(pdf.MARGIN + 12, ty, ln, size=9.0, bold=True, rgb=ink)
+                ty -= 11.5
+            ty -= 3.5
+            for ln in rel_lines:
+                pdf.text(pdf.MARGIN + 12, ty, ln, size=8.0, bold=True, rgb=primary_dark)
+                ty -= 10.4
             for ln in ev_lines:
                 pdf.text(pdf.MARGIN + 12, ty, ln, size=8.1, rgb=muted)
                 ty -= 10.6
+            if ev_lines and gap_lines:
+                ty -= 2.5
             for ln in gap_lines:
                 pdf.text(pdf.MARGIN + 12, ty, ln, size=8.1, rgb=(0.55, 0.22, 0.25))
                 ty -= 10.6
-            pdf.y = cy_bot - 7.0
-        pdf.y -= 6.0
+            pdf.y = cy_bot - 8.0
+        pdf.y -= 18.0
 
         _draw_riat_section(sec_idx)
         sec_idx += 1
 
-    # --- ELEGIBILIDADE (SE EXISTIR) ---
+    # --- REQUISITOS OBRIGATÓRIOS DE INOVAÇÃO RESPONSÁVEL NO EDITAL (SE EXISTIREM) ---
     if elig:
+        first_e = elig[0]
+        f_req_l = textwrap.wrap(str(first_e.get("requirement", "")), width=74) or [""]
+        f_note_l = textwrap.wrap(str(first_e.get("note", "")), width=76) if first_e.get("note") else []
+        first_eh = 16.0 + len(f_req_l) * 10.8 + len(f_note_l) * 10.2
+        pdf.ensure_space(first_eh + 46.0)
         pdf.section_heading(
-            f"{sec_idx}. Eligibility & Formal Requirements"
+            f"{sec_idx}. Mandatory Responsible Innovation Requirements in the Call"
             if is_en
-            else f"{sec_idx}. Verificação de Elegibilidade e Requisitos Formais"
+            else f"{sec_idx}. Requisitos Obrigatórios de Inovação Responsável no Edital"
         )
         sec_idx += 1
         st_map = {
@@ -1582,26 +1861,121 @@ def generate_analysis_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
         for e in elig:
             st_raw = str(e.get("status", "parcial")).lower()
             st_lbl, st_fg, st_bg = st_map.get(st_raw, st_map["parcial"])
-            req_txt = str(e.get("requirement", ""))
-            note_txt_e = str(e.get("note", ""))
+            req_lines = textwrap.wrap(str(e.get("requirement", "")), width=74) or [""]
+            note_txt_e = str(e.get("note", "")).strip()
             note_lines = textwrap.wrap(note_txt_e, width=76) if note_txt_e else []
-            eh = 22.0 + len(note_lines) * 10.2
-            pdf.ensure_space(eh + 5)
+            eh = 16.0 + len(req_lines) * 10.8 + len(note_lines) * 10.2 + (2.0 if note_lines else 0.0)
+            pdf.ensure_space(eh + 7)
             ey_bot = pdf.y - eh
             pdf.rounded_rect(pdf.MARGIN, ey_bot, w_usable, eh, r=6.0, fill_rgb=white, stroke_rgb=border, line_w=0.55)
-            pdf.rounded_rect(pdf.MARGIN + 8, pdf.y - 17.5, 62.0, 13.0, r=6.5, fill_rgb=st_bg, stroke_rgb=st_fg, line_w=0.4)
-            pdf.text_centered(pdf.MARGIN + 39.0, pdf.y - 13.8, st_lbl, size=6.8, bold=True, rgb=st_fg)
-            pdf.text(pdf.MARGIN + 78, pdf.y - 13.8, req_txt[:72], size=8.6, bold=True, rgb=ink)
-            ny = pdf.y - 25.0
+            pdf.rounded_rect(pdf.MARGIN + 8, pdf.y - 18.0, 62.0, 13.0, r=6.5, fill_rgb=st_bg, stroke_rgb=st_fg, line_w=0.4)
+            pdf.text_centered(pdf.MARGIN + 39.0, pdf.y - 14.3, st_lbl, size=6.8, bold=True, rgb=st_fg)
+            ny = pdf.y - 14.3
+            for ln in req_lines:
+                pdf.text(pdf.MARGIN + 78, ny, ln, size=8.5, bold=True, rgb=ink)
+                ny -= 10.8
+            if note_lines:
+                ny -= 1.5
             for ln in note_lines:
                 pdf.text(pdf.MARGIN + 78, ny, ln, size=7.9, rgb=muted)
                 ny -= 10.2
-            pdf.y = ey_bot - 5.0
-        pdf.y -= 8.0
+            pdf.y = ey_bot - 7.0
+        pdf.y -= 18.0
 
-    # --- PLANO DE MELHORIA PRIORITÁRIO ---
+    # --- PONTOS FORTES E FRAGILIDADES/RISCOS EM INOVAÇÃO RESPONSÁVEL (DIAGNÓSTICO ANTES DO PLANO DE AÇÃO) ---
+    strengths = res.get("strengths") or []
+    risks = res.get("risks") or []
+    if strengths or risks:
+        col_gap = 12.0
+        col_w = (w_usable - col_gap) / 2.0
+        s_wrapped = [textwrap.wrap(f"+ {s}", width=42) for s in strengths]
+        r_wrapped = [textwrap.wrap(f"- {r}", width=42) for r in risks]
+        s_h = 32.0 + sum(len(lines) * 10.8 + 4.5 for lines in s_wrapped)
+        r_h = 32.0 + sum(len(lines) * 10.8 + 4.5 for lines in r_wrapped)
+        box_h = max(68.0, s_h, r_h)
+
+        if box_h <= 560.0:
+            pdf.ensure_space(box_h + 46.0)
+            pdf.section_heading(
+                f"{sec_idx}. Responsible Innovation Strengths & Weaknesses"
+                if is_en
+                else f"{sec_idx}. Pontos Fortes e Fragilidades em Inovação Responsável"
+            )
+            by_bot = pdf.y - box_h
+
+            pdf.rounded_rect(pdf.MARGIN, by_bot, col_w, box_h, r=8.0, fill_rgb=lvl_soft["high"], stroke_rgb=lvl_colors["high"], line_w=0.6)
+            pdf.text(pdf.MARGIN + 12, pdf.y - 17, "Responsible Innovation Strengths" if is_en else "Pontos Fortes em Inovação Responsável", size=9.0, bold=True, rgb=lvl_colors["high"])
+            sy = pdf.y - 32.0
+            for lines in s_wrapped:
+                for ln in lines:
+                    pdf.text(pdf.MARGIN + 12, sy, ln, size=8.2, rgb=ink)
+                    sy -= 10.8
+                sy -= 4.5
+
+            rx2 = pdf.MARGIN + col_w + col_gap
+            pdf.rounded_rect(rx2, by_bot, col_w, box_h, r=8.0, fill_rgb=lvl_soft["low"], stroke_rgb=lvl_colors["low"], line_w=0.6)
+            pdf.text(rx2 + 12, pdf.y - 17, "Responsible Innovation Weaknesses & Risks" if is_en else "Fragilidades e Riscos em Inovação Responsável", size=8.6, bold=True, rgb=lvl_colors["low"])
+            ry2 = pdf.y - 32.0
+            for lines in r_wrapped:
+                for ln in lines:
+                    pdf.text(rx2 + 12, ry2, ln, size=8.2, rgb=ink)
+                    ry2 -= 10.8
+                ry2 -= 4.5
+            pdf.y = by_bot - 22.0
+        else:
+            pdf.ensure_space(90.0)
+            pdf.section_heading(
+                f"{sec_idx}. Responsible Innovation Strengths & Weaknesses"
+                if is_en
+                else f"{sec_idx}. Pontos Fortes e Fragilidades em Inovação Responsável"
+            )
+            for title_blk, items_blk, fg_blk, bg_blk, prefix in (
+                ("Responsible Innovation Strengths" if is_en else "Pontos Fortes em Inovação Responsável", strengths, lvl_colors["high"], lvl_soft["high"], "+ "),
+                ("Responsible Innovation Weaknesses & Risks" if is_en else "Fragilidades e Riscos em Inovação Responsável", risks, lvl_colors["low"], lvl_soft["low"], "- "),
+            ):
+                if not items_blk:
+                    continue
+                pdf.ensure_space(36.0)
+                pdf.text(pdf.MARGIN, pdf.y, title_blk, size=9.6, bold=True, rgb=fg_blk)
+                pdf.y -= 14.0
+                for it_txt in items_blk:
+                    w_lines = textwrap.wrap(f"{prefix}{it_txt}", width=90) or [""]
+                    ih_item = 12.0 + len(w_lines) * 10.8
+                    pdf.ensure_space(ih_item + 6)
+                    iy_b = pdf.y - ih_item
+                    pdf.rounded_rect(pdf.MARGIN, iy_b, w_usable, ih_item, r=6.0, fill_rgb=bg_blk, stroke_rgb=fg_blk, line_w=0.5)
+                    ty_b = pdf.y - 12.5
+                    for ln in w_lines:
+                        pdf.text(pdf.MARGIN + 10, ty_b, ln, size=8.2, rgb=ink)
+                        ty_b -= 10.8
+                    pdf.y = iy_b - 6.0
+                pdf.y -= 12.0
+        sec_idx += 1
+
+    # --- PLANO DE MELHORIA PRIORITÁRIO (PRESCRIÇÃO APÓS DIAGNÓSTICO) ---
     recs = res.get("recommendations") or []
     if recs:
+        def _rec_card_metrics(rc: dict[str, Any]) -> tuple[list[str], list[str], list[str], list[str], float]:
+            crit_l = textwrap.wrap(str(rc.get("criterion", "") or "Geral"), width=74) or [""]
+            sec_t = str(rc.get("section", "")).strip()
+            iss_t = str(rc.get("issue", "")).strip()
+            sug_t = str(rc.get("suggestion", "")).strip()
+            sec_l = textwrap.wrap(f"{'Project area / objective:' if is_en else 'Área / objetivo do projeto:'} {sec_t}", width=90) if sec_t else []
+            iss_l = textwrap.wrap(f"{'Identified gap:' if is_en else 'Lacuna identificada:'} {iss_t}", width=90) if iss_t else []
+            sug_l = textwrap.wrap(f"{'Concrete improvement suggestion:' if is_en else 'Sugestão concreta de melhoria:'} {sug_t}", width=90) if sug_t else []
+            h = (
+                20.0
+                + len(crit_l) * 11.2
+                + len(sec_l) * 10.6
+                + len(iss_l) * 10.8
+                + len(sug_l) * 10.8
+                + (2.5 if sec_l else 0.0)
+                + (2.5 if (iss_l and sug_l) else 0.0)
+            )
+            return crit_l, sec_l, iss_l, sug_l, h
+
+        _, _, _, _, first_rh = _rec_card_metrics(recs[0])
+        pdf.ensure_space(first_rh + 46.0)
         pdf.section_heading(
             f"{sec_idx}. Priority Improvement Plan"
             if is_en
@@ -1616,70 +1990,327 @@ def generate_analysis_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
         for rec in recs:
             pr = str(rec.get("priority", "media")).lower()
             pr_lbl, pr_fg, pr_bg = prio_styles.get(pr, prio_styles["media"])
-            hdr = f"{rec.get('criterion', '')} - {rec.get('section', '')}"
-            iss_lines = textwrap.wrap(f"{'Gap:' if is_en else 'Lacuna:'} {rec['issue']}", width=88) if rec.get("issue") else []
-            sug_lines = textwrap.wrap(f"{'Suggestion:' if is_en else 'Sugestão:'} {rec['suggestion']}", width=88) if rec.get("suggestion") else []
-            rh = 28.0 + len(iss_lines) * 10.8 + len(sug_lines) * 10.8 + (3.0 if (iss_lines and sug_lines) else 0.0)
-            pdf.ensure_space(rh + 6)
+            crit_lines, sec_lines, iss_lines, sug_lines, rh = _rec_card_metrics(rec)
+            pdf.ensure_space(rh + 8)
             ry_bot = pdf.y - rh
             pdf.rounded_rect(pdf.MARGIN, ry_bot, w_usable, rh, r=7.0, fill_rgb=white, stroke_rgb=border, line_w=0.6)
             pdf.rounded_rect(pdf.MARGIN, ry_bot, 4.0, rh, r=2.0, fill_rgb=pr_fg)
 
             pdf.rounded_rect(pdf.MARGIN + 11, pdf.y - 18.0, 48.0, 13.0, r=6.5, fill_rgb=pr_bg)
             pdf.text_centered(pdf.MARGIN + 35.0, pdf.y - 14.2, pr_lbl, size=7.0, bold=True, rgb=pr_fg)
-            pdf.text(pdf.MARGIN + 66, pdf.y - 14.5, hdr[:70], size=9.0, bold=True, rgb=navy)
 
-            ry_t = pdf.y - 29.0
+            ry_t = pdf.y - 14.5
+            for ln in crit_lines:
+                pdf.text(pdf.MARGIN + 66, ry_t, ln, size=9.0, bold=True, rgb=navy)
+                ry_t -= 11.2
+            ry_t -= 3.0
+            for ln in sec_lines:
+                pdf.text(pdf.MARGIN + 12, ry_t, ln, size=8.1, bold=True, rgb=muted)
+                ry_t -= 10.6
+            if sec_lines:
+                ry_t -= 2.0
             for ln in iss_lines:
                 pdf.text(pdf.MARGIN + 12, ry_t, ln, size=8.2, rgb=ink)
                 ry_t -= 10.8
             if iss_lines and sug_lines:
-                ry_t -= 2.0
+                ry_t -= 2.5
             for ln in sug_lines:
                 pdf.text(pdf.MARGIN + 12, ry_t, ln, size=8.2, rgb=primary_dark)
                 ry_t -= 10.8
-            pdf.y = ry_bot - 6.5
-        pdf.y -= 6.0
+            pdf.y = ry_bot - 8.0
+        pdf.y -= 20.0
 
-    # --- PONTOS FORTES E RISCOS (2 COLUNAS LADO A LADO) ---
-    strengths = res.get("strengths") or []
-    risks = res.get("risks") or []
-    if strengths or risks:
-        pdf.section_heading(
-            f"{sec_idx}. Strengths & Key Risks"
-            if is_en
-            else f"{sec_idx}. Pontos Fortes e Principais Riscos"
-        )
-        col_gap = 12.0
-        col_w = (w_usable - col_gap) / 2.0
-        s_wrapped = [textwrap.wrap(f"+ {s}", width=42) for s in strengths]
-        r_wrapped = [textwrap.wrap(f"- {r}", width=42) for r in risks]
-        s_h = 30.0 + sum(len(lines) * 10.8 + 4.0 for lines in s_wrapped)
-        r_h = 30.0 + sum(len(lines) * 10.8 + 4.0 for lines in r_wrapped)
-        box_h = max(64.0, s_h, r_h)
-        pdf.ensure_space(box_h + 8)
-        by_bot = pdf.y - box_h
-
-        # Cartão esquerdo: Pontos Fortes
-        pdf.rounded_rect(pdf.MARGIN, by_bot, col_w, box_h, r=8.0, fill_rgb=lvl_soft["high"], stroke_rgb=lvl_colors["high"], line_w=0.6)
-        pdf.text(pdf.MARGIN + 12, pdf.y - 17, "Proposal Strengths" if is_en else "Pontos Fortes da Candidatura", size=9.4, bold=True, rgb=lvl_colors["high"])
-        sy = pdf.y - 31.0
-        for lines in s_wrapped:
-            for ln in lines:
-                pdf.text(pdf.MARGIN + 12, sy, ln, size=8.2, rgb=ink)
-                sy -= 10.8
-            sy -= 4.0
-
-        # Cartão direito: Riscos
-        rx2 = pdf.MARGIN + col_w + col_gap
-        pdf.rounded_rect(rx2, by_bot, col_w, box_h, r=8.0, fill_rgb=lvl_soft["low"], stroke_rgb=lvl_colors["low"], line_w=0.6)
-        pdf.text(rx2 + 12, pdf.y - 17, "Rejection / Penalty Risks" if is_en else "Riscos de Exclusão ou Penalização", size=9.4, bold=True, rgb=lvl_colors["low"])
-        ry2 = pdf.y - 31.0
-        for lines in r_wrapped:
-            for ln in lines:
-                pdf.text(rx2 + 12, ry2, ln, size=8.2, rgb=ink)
-                ry2 -= 10.8
-            ry2 -= 4.0
-        pdf.y = by_bot - 10.0
+    # --- DETALHE DAS 16 DIMENSÕES RIAT (APÓS DIAGNÓSTICO E PLANO DE MELHORIA) ---
+    _draw_riat_details_section(sec_idx)
 
     return pdf.build("RIATOTAI - AI Grant Proposal & Tender Analysis")
+
+
+# --- AUDITORIA TÉCNICA ("NOS BASTIDORES") PARA MODO ADMINISTRADOR ---
+def build_admin_audit_report(analysis: dict[str, Any], lang: str = "PT") -> dict[str, Any]:
+    """Constrói o relatório técnico explicativo ('nos bastidores') para qualquer análise gravada."""
+    is_en = lang == "EN"
+    lang_key = "EN" if is_en else "PT"
+    res = analysis.get("result") or {}
+    trace = res.get("audit_trace") or {}
+    doc_val = res.get("document_validation") or {}
+    criteria = res.get("criteria_evaluation") or []
+    elig = res.get("eligibility_checks") or []
+    riat_dims = res.get("riat_dimensions") or []
+    recs = res.get("recommendations") or []
+    eval_mode = res.get("evaluation_mode") or ("call_and_riat" if criteria else "riat_only")
+
+    riat_scores = [float(d.get("score", 0.0)) for d in riat_dims]
+    riat_avg = round(sum(riat_scores) / len(riat_scores), 1) if riat_scores else 0.0
+    crit_scores = [float(c.get("score", 0.0)) for c in criteria]
+    crit_avg = round(sum(crit_scores) / len(crit_scores), 1) if crit_scores else None
+
+    high_cnt = sum(1 for s in riat_scores if s >= 75.0)
+    mid_cnt = sum(1 for s in riat_scores if 50.0 <= s < 75.0)
+    low_cnt = sum(1 for s in riat_scores if s < 50.0)
+
+    linked_dims = [d for d in riat_dims if d.get("linked_to_call")]
+    comp_dims = [d for d in riat_dims if not d.get("linked_to_call")]
+
+    def _dim_label(dk: str) -> str:
+        m = RIAT_DIMENSIONS.get(dk)
+        return f"{m['code']} {m['label'][lang_key]}" if m else dk
+
+    sorted_dims = sorted(riat_dims, key=lambda x: float(x.get("score", 0.0)))
+    weakest = [(_dim_label(str(d.get("dimension", ""))), float(d.get("score", 0.0))) for d in sorted_dims[:3]]
+    strongest = [(_dim_label(str(d.get("dimension", ""))), float(d.get("score", 0.0))) for d in reversed(sorted_dims[-3:])]
+
+    mode_explanations = {
+        "PT": {
+            "call_and_riat": (
+                "Foi submetido um Edital com critérios relacionados com a Inovação Responsável (RIAT). "
+                "O motor avaliou primeiro esses critérios do edital (mapeando-os às dimensões RIAT correspondentes) "
+                "e completou a análise com as restantes dimensões das 16 Dimensões RIAT."
+            ),
+            "riat_only_no_call_criteria": (
+                "Foi submetido um Edital, mas não foram identificados critérios diretamente relacionados com "
+                "as 16 Dimensões de Inovação Responsável (RIAT). Por esse motivo, a avaliação incidiu "
+                "exclusivamente sobre as 16 Dimensões RIAT."
+            ),
+            "riat_only": (
+                "Não foi submetido nenhum Edital. A análise avaliou a candidatura exclusivamente "
+                "segundo as 16 Dimensões de Inovação Responsável (RIAT)."
+            ),
+        },
+        "EN": {
+            "call_and_riat": (
+                "A Funding Call was uploaded containing criteria related to Responsible Innovation (RIAT). "
+                "The engine first evaluated those RIAT-related call criteria (mapping them to their corresponding RIAT dimensions) "
+                "and then completed the evaluation across the remaining RIAT dimensions."
+            ),
+            "riat_only_no_call_criteria": (
+                "A Funding Call was uploaded, but no criteria directly related to the 16 Responsible Innovation (RIAT) "
+                "dimensions were found. Therefore, evaluation was performed exclusively against the 16 RIAT Dimensions."
+            ),
+            "riat_only": (
+                "No Funding Call was uploaded. The proposal was evaluated exclusively against the 16 Responsible Innovation (RIAT) Dimensions."
+            ),
+        },
+    }
+
+    has_trace = bool(trace)
+    model_used = str(
+        trace.get("model_used")
+        or ("Gemini API (registo anterior ao audit_trace)" if analysis.get("ai_mode") == "gemini" else "local-heuristic-rules")
+    )
+    elapsed = trace.get("elapsed_seconds")
+    temp = trace.get("temperature")
+
+    steps = [
+        {
+            "step": "Passo 0 — Validação Automática de Documentos" if not is_en else "Step 0 — Automatic Document Validation",
+            "detail": (
+                (
+                    f"Candidatura validada: {doc_val.get('detected_proposal_type') or analysis.get('proposal_filename') or 'N/D'}. "
+                    + (
+                        f"Edital validado: {doc_val.get('detected_call_type') or analysis.get('call_filename')}."
+                        if analysis.get("call_filename")
+                        else "Nenhum edital carregado (modo opcional)."
+                    )
+                )
+                if not is_en
+                else (
+                    f"Validated proposal: {doc_val.get('detected_proposal_type') or analysis.get('proposal_filename') or 'N/D'}. "
+                    + (
+                        f"Validated call: {doc_val.get('detected_call_type') or analysis.get('call_filename')}."
+                        if analysis.get("call_filename")
+                        else "No funding call uploaded (optional mode)."
+                    )
+                )
+            ),
+        },
+        {
+            "step": "Passo 1 — Filtragem por Inovação Responsável (RIAT)" if not is_en else "Step 1 — Responsible Innovation (RIAT) Filtering",
+            "detail": mode_explanations[lang_key].get(eval_mode, mode_explanations[lang_key]["riat_only"]),
+        },
+        {
+            "step": "Passo 2 — Mapeamento e Cobertura das 16 Dimensões RIAT" if not is_en else "Step 2 — 16 RIAT Dimensions Mapping & Coverage",
+            "detail": (
+                f"Foram retidos {len(criteria)} critério(s) do edital e {len(elig)} requisito(s) de elegibilidade. "
+                f"Nas 16 dimensões RIAT canónicas (D01-D16): {len(linked_dims)} ligada(s) diretamente ao edital e "
+                f"{len(comp_dims)} dimensão(ões) complementar(es) avaliadas para garantir cobertura total."
+                if not is_en
+                else f"Retained {len(criteria)} call criterion/criteria and {len(elig)} eligibility check(s). "
+                     f"Across the 16 canonical RIAT dimensions (D01-D16): {len(linked_dims)} directly linked to the call and "
+                     f"{len(comp_dims)} complementary dimension(s) evaluated for full coverage."
+            ),
+        },
+        {
+            "step": "Passo 3 — Cálculo de Pontuação, Nível e Recomendações" if not is_en else "Step 3 — Scoring, Classification & Recommendations",
+            "detail": (
+                f"Pontuação global atribuída: {analysis['overall_score']:.1f}% (Média aritmética RIAT: {riat_avg:.1f}%"
+                + (f"; Média dos critérios do edital: {crit_avg:.1f}%" if crit_avg is not None else "")
+                + f"). Regra de classificação SQL: >=75% ALTO, 50-74.9% MÉDIO, <50% BAIXO -> Nível '{analysis['level_key'].upper()}'. "
+                f"Foram geradas {len(recs)} recomendação(ões) prioritária(s) focadas nas principais lacunas detetadas."
+                if not is_en
+                else f"Assigned overall score: {analysis['overall_score']:.1f}% (RIAT arithmetic mean: {riat_avg:.1f}%"
+                     + (f"; Call criteria mean: {crit_avg:.1f}%" if crit_avg is not None else "")
+                     + f"). SQL classification rule: >=75% HIGH, 50-74.9% MEDIUM, <50% LOW -> Level '{analysis['level_key'].upper()}'. "
+                     f"Generated {len(recs)} priority recommendation(s) targeting the weakest dimensions/criteria."
+            ),
+        },
+    ]
+
+    return {
+        "code": analysis["code"],
+        "company_name": analysis["company_name"],
+        "company_nif": analysis["company_nif"],
+        "title": analysis["title"],
+        "created_at": str(analysis["created_at"])[:19].replace("T", " "),
+        "ai_mode": analysis.get("ai_mode", "gemini"),
+        "model_used": model_used,
+        "elapsed_seconds": elapsed,
+        "temperature": temp,
+        "has_trace": has_trace,
+        "evaluation_mode": eval_mode,
+        "overall_score": float(analysis["overall_score"]),
+        "riat_avg": riat_avg,
+        "criteria_avg": crit_avg,
+        "criteria_count": len(criteria),
+        "eligibility_count": len(elig),
+        "linked_riat_count": len(linked_dims),
+        "complementary_riat_count": len(comp_dims),
+        "distribution": {"high": high_cnt, "mid": mid_cnt, "low": low_cnt},
+        "strongest_dims": strongest,
+        "weakest_dims": weakest,
+        "input_documents": trace.get("input_documents") or [],
+        "prompt_instructions": str(trace.get("prompt_instructions") or ""),
+        "fallback_reason": str(trace.get("fallback_reason") or ""),
+        "steps": steps,
+    }
+
+
+def generate_admin_audit_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
+    """Gera o Relatório Técnico de Auditoria IA ('Nos Bastidores') em PDF A4 para o Modo Administrador."""
+    is_en = lang == "EN"
+    audit = build_admin_audit_report(analysis, lang=lang)
+    date_str = str(analysis["created_at"])[:10]
+    run_hdr = (
+        f"ADMIN AUDIT | Code: {audit['code']} | {audit['company_name']} | {date_str}"
+        if is_en
+        else f"AUDITORIA ADMIN | Código: {audit['code']} | {audit['company_name']} | {date_str}"
+    )
+    pdf = _PDFCanvas(running_header=run_hdr)
+    w_usable = pdf.PAGE_W - 2 * pdf.MARGIN
+
+    navy = (0.000, 0.176, 0.275)
+    navy_soft = (0.039, 0.255, 0.376)
+    primary = (0.000, 0.545, 0.745)
+    primary_dark = (0.000, 0.408, 0.580)
+    soft = (0.922, 0.969, 0.988)
+    surface = (0.980, 0.988, 0.994)
+    border = (0.840, 0.875, 0.905)
+    ink = (0.051, 0.078, 0.110)
+    muted = (0.404, 0.443, 0.482)
+    white = (1.0, 1.0, 1.0)
+    green = (0.098, 0.529, 0.329)
+    amber = (0.880, 0.620, 0.000)
+    red = (0.863, 0.208, 0.271)
+
+    # Cabeçalho Hero Admin
+    pdf.rect(0, pdf.PAGE_H - 92, pdf.PAGE_W, 92, fill_rgb=navy)
+    pdf.rect(0, pdf.PAGE_H - 96, pdf.PAGE_W, 4, fill_rgb=amber)
+    pdf.text(pdf.MARGIN, pdf.PAGE_H - 36, "RIATOTAI — ADMIN AUDIT", size=19, bold=True, rgb=white)
+    pdf.text(
+        pdf.MARGIN,
+        pdf.PAGE_H - 55,
+        "Technical Behind-the-Scenes AI Analysis Explanation" if is_en else "Relatório Técnico de Auditoria IA — Explicação dos Bastidores",
+        size=9.6,
+        rgb=(0.98, 0.85, 0.48),
+    )
+    pdf.text(pdf.MARGIN, pdf.PAGE_H - 73, f"{audit['company_name']} (NIF {audit['company_nif']}) — {audit['title'][:58]}", size=8.0, rgb=(0.75, 0.89, 0.95))
+
+    pill_w, pill_h = 152.0, 40.0
+    pill_x = pdf.PAGE_W - pdf.MARGIN - pill_w
+    pill_y = pdf.PAGE_H - 66.0
+    pdf.rounded_rect(pill_x, pill_y, pill_w, pill_h, r=8.0, fill_rgb=navy_soft, stroke_rgb=amber, line_w=0.8)
+    pdf.text(pill_x + 12, pill_y + 24, "SIMULATION CODE" if is_en else "CÓDIGO DA SIMULAÇÃO", size=6.6, bold=True, rgb=(0.98, 0.85, 0.48))
+    pdf.text(pill_x + 12, pill_y + 10, f"{audit['code']}  |  {date_str}", size=9.4, bold=True, rgb=white)
+    pdf.y = pdf.PAGE_H - 114.0
+
+    # 1. Parâmetros Técnicos de Execução
+    pdf.section_heading("1. Execution Parameters & Telemetry" if is_en else "1. Parâmetros Técnicos de Execução e Telemetria")
+    elapsed_str = f"{audit['elapsed_seconds']:.2f}s" if audit["elapsed_seconds"] is not None else "N/D"
+    temp_str = str(audit["temperature"]) if audit["temperature"] is not None else "N/D"
+    meta_pairs = [
+        ("AI Engine / Model" if is_en else "Motor / Modelo IA", f"{audit['ai_mode'].upper()} — {audit['model_used']}"),
+        ("Evaluation Mode" if is_en else "Modo de Avaliação", audit["evaluation_mode"]),
+        ("Response Time / Temp." if is_en else "Tempo / Temperatura", f"{elapsed_str}  |  temperature={temp_str}"),
+        ("Overall vs. RIAT Avg" if is_en else "Score Global vs. Média RIAT", f"{audit['overall_score']:.1f}%  |  RIAT Avg: {audit['riat_avg']:.1f}%"),
+        ("Distribution (16 RIAT)" if is_en else "Distribuição (16 RIAT)", f">=75%: {audit['distribution']['high']}  |  50-74%: {audit['distribution']['mid']}  |  <50%: {audit['distribution']['low']}"),
+    ]
+    box_h = 18.0 + len(meta_pairs) * 15.0
+    by = pdf.y - box_h
+    pdf.rounded_rect(pdf.MARGIN, by, w_usable, box_h, r=8.0, fill_rgb=surface, stroke_rgb=border, line_w=0.6)
+    my = pdf.y - 16.0
+    for k, v in meta_pairs:
+        pdf.text(pdf.MARGIN + 12, my, f"{k}:", size=8.4, bold=True, rgb=muted)
+        pdf.text(pdf.MARGIN + 155, my, v[:68], size=8.4, bold=True, rgb=ink)
+        my -= 15.0
+    pdf.y = by - 20.0
+
+    # 2. Pipeline de Decisão Passo-a-Passo
+    pdf.section_heading("2. Behind-the-Scenes Decision Pipeline" if is_en else "2. Pipeline de Decisão Passo-a-Passo (Nos Bastidores)")
+    for st_item in audit["steps"]:
+        lines = textwrap.wrap(st_item["detail"], width=90) or [""]
+        sh = 26.0 + len(lines) * 10.8
+        pdf.ensure_space(sh + 8)
+        sy = pdf.y - sh
+        pdf.rounded_rect(pdf.MARGIN, sy, w_usable, sh, r=7.0, fill_rgb=white, stroke_rgb=border, line_w=0.6)
+        pdf.rounded_rect(pdf.MARGIN, sy, 4.0, sh, r=2.0, fill_rgb=primary)
+        pdf.text(pdf.MARGIN + 12, pdf.y - 14.5, st_item["step"], size=9.0, bold=True, rgb=navy)
+        ty = pdf.y - 27.5
+        for ln in lines:
+            pdf.text(pdf.MARGIN + 12, ty, ln, size=8.2, rgb=ink)
+            ty -= 10.8
+        pdf.y = sy - 8.0
+    pdf.y -= 14.0
+
+    # 3. Extremos Estatísticos (Top 3 mais fortes vs. Top 3 mais fracas)
+    pdf.ensure_space(120.0)
+    pdf.section_heading("3. Key Score Drivers (Strongest vs. Weakest RIAT Dimensions)" if is_en else "3. Fatores Determinantes da Pontuação (Dimensões Mais Fortes vs. Mais Fracas)")
+    col_gap = 12.0
+    col_w = (w_usable - col_gap) / 2.0
+    bh_ext = 78.0
+    by_ext = pdf.y - bh_ext
+    pdf.rounded_rect(pdf.MARGIN, by_ext, col_w, bh_ext, r=8.0, fill_rgb=(0.910, 0.969, 0.937), stroke_rgb=green, line_w=0.6)
+    pdf.text(pdf.MARGIN + 12, pdf.y - 16, "Top 3 Strongest Dimensions" if is_en else "Top 3 Dimensões Mais Fortes", size=9.0, bold=True, rgb=green)
+    ey1 = pdf.y - 32.0
+    for nm, sc in audit["strongest_dims"]:
+        pdf.text(pdf.MARGIN + 12, ey1, f"+ {nm[:32]}", size=8.2, rgb=ink)
+        pdf.text_right(pdf.MARGIN + col_w - 10, ey1, f"{sc:.0f}%", size=8.2, bold=True, rgb=green)
+        ey1 -= 14.0
+
+    rx_ext = pdf.MARGIN + col_w + col_gap
+    pdf.rounded_rect(rx_ext, by_ext, col_w, bh_ext, r=8.0, fill_rgb=(0.992, 0.925, 0.933), stroke_rgb=red, line_w=0.6)
+    pdf.text(rx_ext + 12, pdf.y - 16, "Top 3 Weakest Dimensions (Gap Drivers)" if is_en else "Top 3 Dimensões Mais Fracas (Origem das Lacunas)", size=9.0, bold=True, rgb=red)
+    ey2 = pdf.y - 32.0
+    for nm, sc in audit["weakest_dims"]:
+        pdf.text(rx_ext + 12, ey2, f"- {nm[:32]}", size=8.2, rgb=ink)
+        pdf.text_right(rx_ext + col_w - 10, ey2, f"{sc:.0f}%", size=8.2, bold=True, rgb=red)
+        ey2 -= 14.0
+    pdf.y = by_ext - 20.0
+
+    # 4. Prompt / Instruções enviadas à IA
+    prompt_txt = audit["prompt_instructions"] or (
+        "Prompt trace not stored for legacy analyses run before Admin Audit tracking was enabled."
+        if is_en
+        else "Trace de prompt não disponível para análises anteriores à ativação do Modo Administrador."
+    )
+    pdf.ensure_space(80.0)
+    pdf.section_heading("4. Exact System Prompt / Instructions Sent to AI" if is_en else "4. Instruções / Prompt Enviado ao Modelo IA")
+    for raw_para in prompt_txt.splitlines():
+        if not raw_para.strip():
+            pdf.y -= 5.0
+            continue
+        for ln in textwrap.wrap(raw_para, width=96):
+            pdf.ensure_space(11.0)
+            pdf.text(pdf.MARGIN, pdf.y, ln, size=7.6, rgb=muted)
+            pdf.y -= 10.2
+
+    return pdf.build("RIATOTAI - Admin Technical AI Audit Report")

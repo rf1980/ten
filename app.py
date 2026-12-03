@@ -104,18 +104,14 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "btn_load_demo": "Carregar exemplo de demonstração (COMPETE 2030 + BioPlast)",
         "demo_loaded_msg": "Exemplo de demonstração carregado! Clique em 'Analisar Candidatura com IA' abaixo para testar.",
         "lbl_analysis_title": "Título da análise / projeto",
-        "card_call_title": "1. Edital / Aviso do Concurso (Opcional)",
-        "card_call_sub": "Opcional: carregue o ficheiro do concurso ou cole os critérios. Se omitido ou sem critérios definidos, a avaliação é feita pelas 16 Dimensões RIAT.",
-        "lbl_call_file": "Ficheiro do Edital (PDF, DOCX, TXT)",
-        "lbl_call_text": "Ou cole o texto do Edital",
-        "card_prop_title": "2. Candidatura / Proposta (Obrigatório)",
+        "card_prop_title": "1. Candidatura / Proposta (Obrigatório)",
         "card_prop_sub": "Carregue o rascunho da candidatura ou cole o texto da proposta.",
         "lbl_prop_file": "Ficheiro da Candidatura (PDF, DOCX, TXT)",
         "lbl_prop_text": "Ou cole o texto da Candidatura",
-        "card_riat_title": "3. Output do Questionário RIAT — INESC TEC (Opcional)",
-        "card_riat_sub": "Opcional: anexe ou cole o resumo/resultados do questionário RIAT do INESC TEC para cruzar na análise.",
-        "lbl_riat_file": "Ficheiro de resultados RIAT (PDF, DOCX, TXT)",
-        "lbl_riat_text": "Ou cole o resumo do RIAT",
+        "card_call_title": "2. Edital / Aviso do Concurso (Opcional)",
+        "card_call_sub": "Opcional: se carregado, são identificados os critérios do edital relacionados com as 16 Dimensões de Inovação Responsável (RIAT), complementando-se com as restantes dimensões.",
+        "lbl_call_file": "Ficheiro do Edital (PDF, DOCX, TXT)",
+        "lbl_call_text": "Ou cole o texto do Edital",
         "btn_run_analysis": "Analisar Candidatura com IA",
         "err_missing_docs": "Forneça pelo menos a Candidatura / Proposta (ficheiro ou texto). O Edital do Concurso é opcional.",
         "err_invalid_doc_title": "Documento rejeitado na validação automática",
@@ -124,10 +120,15 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "err_detected_type_lbl": "Tipo de documento detetado:",
         "err_invalid_hint": "Verifique os ficheiros selecionados e carregue uma candidatura/proposta de projeto válida (a análise não foi gravada no histórico).",
         "spinner_analyzing": "A validar e analisar a documentação com IA (pode demorar 15 a 30 segundos em PDFs extensos)...",
-        # Relatórios
+        # Relatórios e Resultado
+        "res_eyebrow": "Resultado da Análise",
+        "res_title": "Relatório de Análise e Recomendações de Melhoria",
         "rep_eyebrow": "Relatórios e Histórico SQL",
-        "rep_title": "Relatório de Análise e Recomendações de Melhoria",
-        "rep_empty": "Ainda não abriu nenhuma análise nesta sessão. Selecione uma análise no histórico abaixo ou realize uma nova análise.",
+        "rep_title": "Histórico de Relatórios Guardados",
+        "rep_sub": "Consulte, pesquise por código ou abra qualquer relatório de análise guardado na base de dados SQL.",
+        "rep_empty": "Nenhuma análise selecionada. Escolha um relatório no histórico ou realize uma nova análise.",
+        "btn_go_reports": "Ver Relatórios",
+        "btn_new_analysis": "Nova Análise",
         "btn_download_pdf": "Exportar Relatório em PDF (.pdf)",
         "btn_download_json": "Exportar JSON (.json)",
         "btn_back": "Voltar",
@@ -145,28 +146,34 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "lbl_ai_engine": "Motor de análise",
         "ai_box_title": "Síntese Executiva RIATOTAI",
         "ai_box_note": "Análise automática de suporte à decisão. Valide sempre os critérios legais diretamente no aviso oficial.",
-        "elig_heading": "Verificação de Elegibilidade e Requisitos Formais",
+        "elig_heading": "Requisitos Obrigatórios de Inovação Responsável no Edital",
         "status_cumprido": "Cumprido",
         "status_parcial": "Parcial",
         "status_em_falta": "Em falta",
-        "crit_heading": "Avaliação por Critérios Oficiais do Edital",
+        "crit_heading": "Critérios do Edital Relacionados com Inovação Responsável (RIAT)",
+        "crit_related_riat": "Dimensões RIAT associadas:",
         "crit_evidence": "Evidência encontrada:",
         "crit_gap": "Lacuna detetada:",
         "riat_heading": "Avaliação das 16 Dimensões RIAT (Inovação Responsável)",
         "riat_avg_lbl": "Média RIAT",
         "riat_benchmark": "Referência (75%)",
-        "riat_details_exp": "Ver evidências e lacunas detalhadas das 16 dimensões RIAT",
+        "riat_details_heading": "Evidências e Lacunas Detalhadas das 16 Dimensões RIAT",
+        "riat_details_sub_linked": "Dimensões RIAT relacionadas com os critérios do edital",
+        "riat_details_sub_other": "Restantes dimensões RIAT (sem relação direta no edital)",
+        "riat_tag_linked": "Relacionada com o Edital",
+        "riat_tag_complementary": "RIAT Complementar",
+        "btn_reset_chart": "Repor vista do gráfico",
         "mode_riat_only_no_call": "Nenhum edital foi carregado. A análise foi efetuada exclusivamente segundo as 16 Dimensões RIAT.",
-        "mode_riat_only_no_criteria": "O edital submetido não especifica critérios oficiais de avaliação. A análise foi efetuada exclusivamente segundo as 16 Dimensões RIAT.",
+        "mode_riat_only_no_criteria": "O edital submetido não apresenta critérios diretamente relacionados com as 16 Dimensões de Inovação Responsável (RIAT). A avaliação foi efetuada com base nas 16 Dimensões RIAT.",
         "recs_heading": "Plano de Melhoria Prioritário",
         "prio_alta": "Alta",
         "prio_media": "Média",
         "prio_baixa": "Baixa",
-        "rec_section": "Secção a melhorar:",
+        "rec_section": "Área / objetivo do projeto:",
         "rec_issue": "Lacuna identificada:",
         "rec_suggestion": "Sugestão concreta de melhoria:",
-        "strengths_heading": "Pontos Fortes da Candidatura",
-        "risks_heading": "Riscos de Exclusão ou Penalização",
+        "strengths_heading": "Pontos Fortes em Inovação Responsável",
+        "risks_heading": "Fragilidades e Riscos em Inovação Responsável",
         "hist_title": "Histórico de Análises Guardadas (Base de Dados SQL)",
         "hist_search_code": "Abrir relatório por código (ex.: ABCD-1234)",
         "btn_search_code": "Procurar código",
@@ -200,6 +207,37 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
             "e exportar qualquer relatório para PDF vetorial A4."
         ),
         "footer_text": "Ferramenta IA de análise de candidaturas e editais. Copyright (c) RIATOTAI 2026",
+        # Modo Administrador
+        "nav_admin": "Admin",
+        "admin_eyebrow": "Modo Administrador — Auditoria IA",
+        "admin_title": "Painel de Administração e Explicação dos Bastidores",
+        "admin_sub": "Aceda a todas as simulações de todos os clientes e consulte o relatório técnico que explica passo-a-passo como a IA chegou aos resultados.",
+        "admin_login_title": "Acesso ao Modo Administrador",
+        "admin_login_desc": "Introduza a palavra-passe de administrador para aceder a todas as simulações e relatórios de auditoria IA. (Predefinição académica: riatotai-admin, configurável via ADMIN_PASSWORD em .env)",
+        "admin_pwd_lbl": "Palavra-passe de administrador",
+        "btn_admin_login": "Entrar em Modo Admin",
+        "btn_admin_logout": "Sair do Modo Admin",
+        "admin_pwd_err": "Palavra-passe incorreta.",
+        "admin_active_pill": "Modo Administrador ativo",
+        "admin_kpi_companies": "Empresas registadas",
+        "admin_kpi_analyses": "Total de simulações",
+        "admin_kpi_avg": "Média global",
+        "admin_kpi_gemini": "Via Gemini API",
+        "admin_all_sims": "Todas as Simulações de Todos os Clientes",
+        "admin_filter_company": "Filtrar por empresa",
+        "admin_all_companies": "Todas as empresas",
+        "admin_search_lbl": "Pesquisar por código ou título",
+        "btn_admin_audit": "Auditar",
+        "admin_audit_heading": "Relatório Técnico de Auditoria IA (Nos Bastidores)",
+        "btn_download_audit_pdf": "Exportar Auditoria Técnica (.pdf)",
+        "btn_download_audit_json": "Exportar Trace Técnico (.json)",
+        "admin_sec_telemetry": "1. Parâmetros Técnicos de Execução e Telemetria",
+        "admin_sec_pipeline": "2. Pipeline de Decisão Passo-a-Passo",
+        "admin_sec_drivers": "3. Fatores Determinantes da Pontuação (Dimensões Mais Fortes vs. Mais Fracas)",
+        "admin_sec_prompt": "4. Prompt / Instruções Exatas e JSON Bruto",
+        "admin_exp_prompt": "Ver instruções / prompt exato enviado ao modelo IA",
+        "admin_exp_raw": "Ver JSON bruto devolvido pela análise",
+        "admin_select_hint": "Clique em 'Auditar' em qualquer simulação acima para gerar a explicação detalhada dos bastidores.",
     },
     "EN": {
         "theme_light": "Light",
@@ -283,18 +321,14 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "btn_load_demo": "Load demonstration sample (COMPETE 2030 + BioPlast)",
         "demo_loaded_msg": "Demonstration sample loaded! Click 'Analyze Proposal with AI' below to run.",
         "lbl_analysis_title": "Analysis / project title",
-        "card_call_title": "1. Funding Call / Tender Notice (Optional)",
-        "card_call_sub": "Optional: upload the official call file or paste its criteria. If omitted or without explicit criteria, evaluation uses the 16 RIAT Dimensions.",
-        "lbl_call_file": "Funding Call file (PDF, DOCX, TXT)",
-        "lbl_call_text": "Or paste Funding Call text",
-        "card_prop_title": "2. Candidate Proposal / Application (Required)",
+        "card_prop_title": "1. Candidate Proposal / Application (Required)",
         "card_prop_sub": "Upload the proposal draft or paste the application text.",
         "lbl_prop_file": "Proposal file (PDF, DOCX, TXT)",
         "lbl_prop_text": "Or paste Proposal text",
-        "card_riat_title": "3. INESC TEC RIAT Questionnaire Output (Optional)",
-        "card_riat_sub": "Optional: attach or paste the INESC TEC RIAT summary to cross-check during analysis.",
-        "lbl_riat_file": "RIAT results file (PDF, DOCX, TXT)",
-        "lbl_riat_text": "Or paste RIAT summary",
+        "card_call_title": "2. Funding Call / Tender Notice (Optional)",
+        "card_call_sub": "Optional: when uploaded, call criteria related to the 16 Responsible Innovation (RIAT) Dimensions are analyzed first, followed by the remaining RIAT dimensions.",
+        "lbl_call_file": "Funding Call file (PDF, DOCX, TXT)",
+        "lbl_call_text": "Or paste Funding Call text",
         "btn_run_analysis": "Analyze Proposal with AI",
         "err_missing_docs": "Please provide at least the Proposal / Application (file upload or pasted text). The Funding Call is optional.",
         "err_invalid_doc_title": "Document rejected by automatic validation",
@@ -303,10 +337,15 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "err_detected_type_lbl": "Detected document type:",
         "err_invalid_hint": "Please check your selected files and upload a valid project proposal (nothing was saved to history).",
         "spinner_analyzing": "Validating and analyzing submitted documents with AI (may take 15-30 seconds for large PDFs)...",
-        # Reports
+        # Reports & Result
+        "res_eyebrow": "Analysis Result",
+        "res_title": "Analysis Report and Improvement Recommendations",
         "rep_eyebrow": "Reports and SQL History",
-        "rep_title": "Analysis Report and Improvement Recommendations",
-        "rep_empty": "No analysis is currently open. Select one from the SQL history below or run a new analysis.",
+        "rep_title": "Saved Reports History",
+        "rep_sub": "Browse, search by code, or open any analysis report stored in the SQL database.",
+        "rep_empty": "No analysis is currently selected. Choose a report from the history or run a new analysis.",
+        "btn_go_reports": "View Reports",
+        "btn_new_analysis": "New Analysis",
         "btn_download_pdf": "Export Report as PDF (.pdf)",
         "btn_download_json": "Export JSON (.json)",
         "btn_back": "Back",
@@ -324,28 +363,34 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "lbl_ai_engine": "Analysis engine",
         "ai_box_title": "RIATOTAI Executive Synthesis",
         "ai_box_note": "Automated decision-support analysis. Always verify legal eligibility directly against the official call notice.",
-        "elig_heading": "Eligibility and Formal Requirements Check",
+        "elig_heading": "Mandatory Responsible Innovation Requirements in the Call",
         "status_cumprido": "Compliant",
         "status_parcial": "Partial",
         "status_em_falta": "Missing",
-        "crit_heading": "Evaluation by Official Funding Call Criteria",
+        "crit_heading": "Funding Call Criteria Related to Responsible Innovation (RIAT)",
+        "crit_related_riat": "Related RIAT dimensions:",
         "crit_evidence": "Evidence found:",
         "crit_gap": "Detected gap:",
         "riat_heading": "Evaluation of the 16 RIAT Dimensions (Responsible Innovation)",
         "riat_avg_lbl": "RIAT Average",
         "riat_benchmark": "Benchmark (75%)",
-        "riat_details_exp": "View detailed evidence and gaps for all 16 RIAT dimensions",
+        "riat_details_heading": "Detailed Evidence and Gaps for the 16 RIAT Dimensions",
+        "riat_details_sub_linked": "RIAT dimensions linked to funding call criteria",
+        "riat_details_sub_other": "Remaining RIAT dimensions (not directly linked in the call)",
+        "riat_tag_linked": "Linked to Call",
+        "riat_tag_complementary": "Complementary RIAT",
+        "btn_reset_chart": "Reset chart view",
         "mode_riat_only_no_call": "No funding call was uploaded. Evaluation was performed exclusively against the 16 RIAT Dimensions.",
-        "mode_riat_only_no_criteria": "The uploaded funding call does not specify official evaluation criteria. Evaluation was performed exclusively against the 16 RIAT Dimensions.",
+        "mode_riat_only_no_criteria": "The uploaded funding call has no criteria directly related to the 16 Responsible Innovation (RIAT) Dimensions. Evaluation was performed against the 16 RIAT Dimensions.",
         "recs_heading": "Priority Improvement Plan",
         "prio_alta": "High",
         "prio_media": "Medium",
         "prio_baixa": "Low",
-        "rec_section": "Section to update:",
+        "rec_section": "Project area / objective:",
         "rec_issue": "Identified gap:",
         "rec_suggestion": "Concrete improvement suggestion:",
-        "strengths_heading": "Proposal Strengths",
-        "risks_heading": "Rejection or Penalty Risks",
+        "strengths_heading": "Responsible Innovation Strengths",
+        "risks_heading": "Responsible Innovation Weaknesses & Risks",
         "hist_title": "Saved Analysis History (SQL Database)",
         "hist_search_code": "Open report by code (e.g., ABCD-1234)",
         "btn_search_code": "Find code",
@@ -378,6 +423,37 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
             "enabling iterative tracking across proposal drafts and one-click export to A4 vector PDF."
         ),
         "footer_text": "AI grant proposal and tender analysis tool. Copyright (c) RIATOTAI 2026",
+        # Admin Mode
+        "nav_admin": "Admin",
+        "admin_eyebrow": "Admin Mode — AI Audit",
+        "admin_title": "Administration Panel & Behind-the-Scenes Explanation",
+        "admin_sub": "Access every simulation across all clients and inspect the technical audit report explaining step-by-step how the AI reached its results.",
+        "admin_login_title": "Administrator Access",
+        "admin_login_desc": "Enter the administrator password to access all client simulations and AI audit reports. (Academic default: riatotai-admin, configurable via ADMIN_PASSWORD in .env)",
+        "admin_pwd_lbl": "Administrator password",
+        "btn_admin_login": "Sign in to Admin Mode",
+        "btn_admin_logout": "Exit Admin Mode",
+        "admin_pwd_err": "Incorrect password.",
+        "admin_active_pill": "Admin Mode active",
+        "admin_kpi_companies": "Registered companies",
+        "admin_kpi_analyses": "Total simulations",
+        "admin_kpi_avg": "Global average",
+        "admin_kpi_gemini": "Via Gemini API",
+        "admin_all_sims": "All Simulations Across All Clients",
+        "admin_filter_company": "Filter by company",
+        "admin_all_companies": "All companies",
+        "admin_search_lbl": "Search by code or title",
+        "btn_admin_audit": "Audit",
+        "admin_audit_heading": "Technical AI Audit Report (Behind the Scenes)",
+        "btn_download_audit_pdf": "Export Technical Audit (.pdf)",
+        "btn_download_audit_json": "Export Technical Trace (.json)",
+        "admin_sec_telemetry": "1. Technical Execution Parameters & Telemetry",
+        "admin_sec_pipeline": "2. Step-by-Step Decision Pipeline",
+        "admin_sec_drivers": "3. Key Score Drivers (Strongest vs. Weakest Dimensions)",
+        "admin_sec_prompt": "4. Exact Prompt Instructions & Raw JSON",
+        "admin_exp_prompt": "View exact prompt / instructions sent to the AI model",
+        "admin_exp_raw": "View raw JSON returned by the analysis",
+        "admin_select_hint": "Click 'Audit' on any simulation above to generate the detailed behind-the-scenes explanation.",
     },
 }
 
@@ -389,6 +465,8 @@ _DEFAULTS = {
     "active_company_id": None,
     "current_analysis_code": None,
     "demo_loaded": False,
+    "is_admin": False,
+    "admin_audit_code": None,
 }
 for _k, _v in _DEFAULTS.items():
     if _k not in st.session_state:
@@ -411,8 +489,15 @@ def _logout_client() -> None:
     st.session_state.active_company_id = None
     st.session_state.current_analysis_code = None
     st.session_state.demo_loaded = False
-    if st.session_state.page in ("analyze", "reports"):
+    if st.session_state.page in ("analyze", "reports", "result"):
         st.session_state.page = "client"
+
+
+def _logout_admin() -> None:
+    st.session_state.is_admin = False
+    st.session_state.admin_audit_code = None
+    if st.session_state.page == "admin":
+        st.session_state.page = "home"
 
 
 def _load_logo_data_uri(logo_path: Path) -> str:
@@ -586,12 +671,14 @@ def _render_navbar(
     t: dict[str, Any],
 ) -> None:
     with st.container(border=True):
-        c_brand, c_tl, c_td, c_pt, c_en = st.columns([4.8, 0.95, 0.95, 0.65, 0.65], gap="small", vertical_alignment="center")
+        c_brand, c_adm, c_tl, c_td, c_pt, c_en = st.columns([4.15, 0.85, 0.90, 0.90, 0.60, 0.60], gap="small", vertical_alignment="center")
         with c_brand:
             st.markdown(
                 f'<div class="brand"><img src="{logo_blue_uri}" alt="RIATOTAI" class="brand-logo" /><span class="brand-text">RIATOTAI</span></div>',
                 unsafe_allow_html=True,
             )
+        with c_adm:
+            st.button(t["nav_admin"], key="btn_nav_admin", type="primary" if (page == "admin" or st.session_state.is_admin) else "secondary", width="stretch", on_click=_set_page, args=("admin",))
         with c_tl:
             st.button(t["theme_light"], key="btn_theme_light", type="primary" if theme == "light" else "secondary", width="stretch", on_click=_set_theme, args=("light",))
         with c_td:
@@ -618,19 +705,25 @@ def _render_navbar(
             ]
         for col, (p_key, p_label) in zip(st.columns(len(nav_items), gap="small"), nav_items):
             with col:
-                st.button(p_label, key=f"nav_{p_key}", type="primary" if page == p_key else "secondary", width="stretch", on_click=_set_page, args=(p_key,))
+                is_active = (page == p_key) or (page == "result" and p_key == "reports")
+                st.button(p_label, key=f"nav_{p_key}", type="primary" if is_active else "secondary", width="stretch", on_click=_set_page, args=(p_key,))
 
 
 def _render_session_bar(active_company: dict[str, Any] | None, t: dict[str, Any]) -> None:
+    admin_badge = (
+        f' <span class="client-status-pill" style="background:#fef6e0; color:#9a6b00; border-color:rgba(230,167,0,0.45);">{html.escape(t["admin_active_pill"])}</span>'
+        if st.session_state.is_admin
+        else ""
+    )
     if active_company is not None:
         pill = f"{t['active_client_lbl']}: {html.escape(active_company['name'])} (NIF {html.escape(active_company['nif'])})"
         c_pill, c_out = st.columns([4.8, 1.2], gap="small", vertical_alignment="center")
         with c_pill:
-            st.markdown(f'<div class="session-bar"><span class="client-status-pill">{pill}</span></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="session-bar"><span class="client-status-pill">{pill}</span>{admin_badge}</div>', unsafe_allow_html=True)
         with c_out:
             st.button(t["btn_logout"], key="btn_terminate_session", type="secondary", width="stretch", on_click=_logout_client)
     else:
-        st.markdown(f'<div class="session-bar"><span class="client-status-pill">{html.escape(t["no_client_lbl"])}</span></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="session-bar"><span class="client-status-pill">{html.escape(t["no_client_lbl"])}</span>{admin_badge}</div>', unsafe_allow_html=True)
 
 
 def _render_home_page(logo_light_uri: str, t: dict[str, Any]) -> None:
@@ -788,12 +881,11 @@ def _render_client_page(t: dict[str, Any], active_company: dict[str, Any] | None
 
 
 def _load_demo_docs() -> None:
-    """Preenche os campos de análise com o exemplo de demonstração (COMPETE 2030 + BioPlast)."""
+    """Preenche os campos de análise com o exemplo de demonstração (BioPlast + COMPETE 2030)."""
     st.session_state.demo_loaded = True
     st.session_state["an_title"] = "BioPlast-Circular (COMPETE 2030)"
-    st.session_state["txt_call"] = backend.DEMO_CALL_TEXT
     st.session_state["txt_prop"] = backend.DEMO_PROPOSAL_TEXT
-    st.session_state["txt_riat"] = backend.DEMO_RIAT_TEXT
+    st.session_state["txt_call"] = backend.DEMO_CALL_TEXT
 
 
 def _render_analyze_page(lang: str, t: dict[str, Any], active_company: dict[str, Any]) -> None:
@@ -814,57 +906,41 @@ def _render_analyze_page(lang: str, t: dict[str, Any], active_company: dict[str,
 
     if "an_title" not in st.session_state:
         st.session_state["an_title"] = f"{active_company['name']} - Candidatura"
-    if "txt_call" not in st.session_state:
-        st.session_state["txt_call"] = ""
     if "txt_prop" not in st.session_state:
         st.session_state["txt_prop"] = ""
-    if "txt_riat" not in st.session_state:
-        st.session_state["txt_riat"] = ""
+    if "txt_call" not in st.session_state:
+        st.session_state["txt_call"] = ""
 
     with st.form("analyze_form"):
         title = st.text_input(t["lbl_analysis_title"], key="an_title")
 
-        col_call, col_prop = st.columns(2, gap="large")
-        with col_call:
-            st.markdown(f'<div class="form-section-title">{t["card_call_title"]}</div>', unsafe_allow_html=True)
-            st.caption(t["card_call_sub"])
-            call_file = st.file_uploader(t["lbl_call_file"], type=["pdf", "docx", "txt", "md"], key="up_call")
-            call_text = st.text_area(t["lbl_call_text"], height=200, key="txt_call")
-
+        col_prop, col_call = st.columns(2, gap="large")
         with col_prop:
             st.markdown(f'<div class="form-section-title">{t["card_prop_title"]}</div>', unsafe_allow_html=True)
             st.caption(t["card_prop_sub"])
             prop_file = st.file_uploader(t["lbl_prop_file"], type=["pdf", "docx", "txt", "md"], key="up_prop")
-            prop_text = st.text_area(t["lbl_prop_text"], height=200, key="txt_prop")
+            prop_text = st.text_area(t["lbl_prop_text"], height=220, key="txt_prop")
 
-        st.markdown(f'<div class="form-section-title">{t["card_riat_title"]}</div>', unsafe_allow_html=True)
-        st.caption(t["card_riat_sub"])
-        r1, r2 = st.columns([1, 1.4], gap="large")
-        with r1:
-            riat_file = st.file_uploader(t["lbl_riat_file"], type=["pdf", "docx", "txt", "md"], key="up_riat")
-        with r2:
-            riat_text = st.text_area(t["lbl_riat_text"], height=110, key="txt_riat")
+        with col_call:
+            st.markdown(f'<div class="form-section-title">{t["card_call_title"]}</div>', unsafe_allow_html=True)
+            st.caption(t["card_call_sub"])
+            call_file = st.file_uploader(t["lbl_call_file"], type=["pdf", "docx", "txt", "md"], key="up_call")
+            call_text = st.text_area(t["lbl_call_text"], height=220, key="txt_call")
 
         st.write("")
         if st.form_submit_button(t["btn_run_analysis"], type="primary"):
             try:
-                call_part, call_prev = backend.prepare_document_part(
-                    "EDITAL",
-                    call_file.name if call_file else None,
-                    call_file.getvalue() if call_file else None,
-                    call_text,
-                )
                 prop_part, prop_prev = backend.prepare_document_part(
                     "CANDIDATURA",
                     prop_file.name if prop_file else None,
                     prop_file.getvalue() if prop_file else None,
                     prop_text,
                 )
-                riat_part, _ = backend.prepare_document_part(
-                    "RIAT INESC TEC",
-                    riat_file.name if riat_file else None,
-                    riat_file.getvalue() if riat_file else None,
-                    riat_text,
+                call_part, call_prev = backend.prepare_document_part(
+                    "EDITAL",
+                    call_file.name if call_file else None,
+                    call_file.getvalue() if call_file else None,
+                    call_text,
                 )
             except ValueError as err:
                 st.error(str(err))
@@ -879,7 +955,7 @@ def _render_analyze_page(lang: str, t: dict[str, Any], active_company: dict[str,
                     active_company,
                     call_part,
                     prop_part,
-                    riat_part=riat_part,
+                    riat_part=None,
                     call_preview=call_prev,
                     proposal_preview=prop_prev,
                     lang=lang,
@@ -908,23 +984,18 @@ def _render_analyze_page(lang: str, t: dict[str, Any], active_company: dict[str,
                 else (("Texto colado" if lang == "PT" else "Pasted text") if call_text.strip() else "")
             )
             prop_label = prop_file.name if prop_file else ("Texto colado" if lang == "PT" else "Pasted text")
-            riat_label = (
-                riat_file.name
-                if riat_file
-                else (("Texto colado" if lang == "PT" else "Pasted text") if riat_text.strip() else "")
-            )
             saved = backend.save_analysis(
                 active_company["id"],
                 title,
                 call_label,
                 prop_label,
-                riat_label,
+                "",
                 res,
                 ai_mode=ai_mode,
             )
             st.session_state.current_analysis_code = saved["code"]
             st.session_state.demo_loaded = False
-            st.session_state.page = "reports"
+            st.session_state.page = "result"
             st.rerun()
 
 
@@ -1046,7 +1117,7 @@ def _build_riat_radar_chart(riat_dims: list[dict[str, Any]], lang: str, theme: s
     return fig
 
 
-def _render_reports_page(
+def _render_result_page(
     logo_light_uri: str,
     lang: str,
     theme: str,
@@ -1054,8 +1125,8 @@ def _render_reports_page(
     active_company: dict[str, Any],
 ) -> None:
     st.markdown(
-        f'<div class="section-head-inline"><div class="eyebrow">{t["rep_eyebrow"]}</div>'
-        f'<h2 class="section-title">{t["rep_title"]}</h2></div>',
+        f'<div class="section-head-inline"><div class="eyebrow">{t["res_eyebrow"]}</div>'
+        f'<h2 class="section-title">{t["res_title"]}</h2></div>',
         unsafe_allow_html=True,
     )
 
@@ -1065,43 +1136,52 @@ def _render_reports_page(
         else None
     )
 
-    if analysis is not None:
-        res = analysis["result"]
-        lvl_map = {
-            "high": (t["level_high"], "#198754"),
-            "mid": (t["level_mid"], "#e6a700"),
-            "low": (t["level_low"], "#dc3545"),
-        }
-        nivel, level_color = lvl_map[analysis["level_key"]]
-        pdf_bytes = backend.generate_analysis_pdf(analysis, lang=lang)
+    if analysis is None:
+        st.info(t["rep_empty"])
+        c_b1, c_b2 = st.columns([1, 1], gap="small")
+        with c_b1:
+            st.button(t["btn_go_reports"], key="btn_res_go_reports", type="primary", on_click=_set_page, args=("reports",))
+        with c_b2:
+            st.button(t["btn_new_analysis"], key="btn_res_new_an", on_click=_set_page, args=("analyze",))
+        return
 
-        b1, b2, b3 = st.columns([1.3, 1.1, 1.0], gap="small")
-        with b1:
-            st.download_button(t["btn_download_pdf"], data=pdf_bytes, file_name=f"RIATOTAI_{analysis['code']}.pdf", mime="application/pdf", type="primary", width="stretch")
-        with b2:
-            st.download_button(t["btn_download_json"], data=json.dumps(analysis, ensure_ascii=False, indent=2), file_name=f"RIATOTAI_{analysis['code']}.json", mime="application/json", width="stretch")
-        with b3:
-            st.button(t["btn_back"], key="btn_reports_back", width="stretch", on_click=_set_page, args=("client",))
+    res = analysis["result"]
+    lvl_map = {
+        "high": (t["level_high"], "#198754"),
+        "mid": (t["level_mid"], "#e6a700"),
+        "low": (t["level_low"], "#dc3545"),
+    }
+    nivel, level_color = lvl_map[analysis["level_key"]]
+    pdf_bytes = backend.generate_analysis_pdf(analysis, lang=lang)
 
-        st.write("")
-        call_sum = res.get("call_summary") or {}
-        top_l, top_r = st.columns([1, 1.8], gap="large")
-        with top_l:
-            st.markdown(
-                f"""
+    b1, b2, b3 = st.columns([1.3, 1.1, 1.0], gap="small")
+    with b1:
+        st.download_button(t["btn_download_pdf"], data=pdf_bytes, file_name=f"RIATOTAI_{analysis['code']}.pdf", mime="application/pdf", type="primary", width="stretch")
+    with b2:
+        st.download_button(t["btn_download_json"], data=json.dumps(analysis, ensure_ascii=False, indent=2), file_name=f"RIATOTAI_{analysis['code']}.json", mime="application/json", width="stretch")
+    with b3:
+        back_target = "admin" if (st.session_state.is_admin and active_company is None) else "reports"
+        st.button(t["btn_back"], key="btn_reports_back", width="stretch", on_click=_set_page, args=(back_target,))
+
+    st.write("")
+    call_sum = res.get("call_summary") or {}
+    top_l, top_r = st.columns([1, 1.8], gap="large")
+    with top_l:
+        st.markdown(
+            f"""
 <div class="card-box score-card">
 {_score_ring_svg(analysis["overall_score"], level_color, theme, t)}
 <span class="level-badge" style="background:{level_color};">{t["level_prefix"]} {nivel}</span>
 </div>
 """,
-                unsafe_allow_html=True,
-            )
-        with top_r:
-            doc_parts = [d for d in (analysis["call_filename"], analysis["proposal_filename"], analysis["riat_filename"]) if d]
-            docs_str = " + ".join(doc_parts) if doc_parts else "N/D"
-            engine_lbl = "Gemini API" if analysis.get("ai_mode") == "gemini" else ("Modo Local" if lang == "PT" else "Local Fallback")
-            st.markdown(
-                f"""
+            unsafe_allow_html=True,
+        )
+    with top_r:
+        doc_parts = [d for d in (analysis["call_filename"], analysis["proposal_filename"], analysis["riat_filename"]) if d]
+        docs_str = " + ".join(doc_parts) if doc_parts else "N/D"
+        engine_lbl = "Gemini API" if analysis.get("ai_mode") == "gemini" else ("Modo Local" if lang == "PT" else "Local Fallback")
+        st.markdown(
+            f"""
 <div class="card-box">
 <h3 style="margin-top:0;">{t["id_heading"]}</h3>
 <dl class="kv">
@@ -1115,13 +1195,13 @@ def _render_reports_page(
 </dl>
 </div>
 """,
-                unsafe_allow_html=True,
-            )
+            unsafe_allow_html=True,
+        )
 
-        outlook = html.escape(str(res.get("approval_outlook") or ""))
-        key_focus = html.escape(str(call_sum.get("key_focus") or ""))
-        st.markdown(
-            f"""
+    outlook = html.escape(str(res.get("approval_outlook") or ""))
+    key_focus = html.escape(str(call_sum.get("key_focus") or ""))
+    st.markdown(
+        f"""
 <div class="ai-box">
 <h3><img src="{logo_light_uri}" alt="" /> {t["ai_box_title"]}</h3>
 <p>{outlook}</p>
@@ -1129,158 +1209,256 @@ def _render_reports_page(
 <p class="ai-note">{t["ai_box_note"]}</p>
 </div>
 """,
-            unsafe_allow_html=True,
+        unsafe_allow_html=True,
+    )
+
+    criteria = res.get("criteria_evaluation") or []
+    elig = res.get("eligibility_checks") or []
+    riat_dims = res.get("riat_dimensions") or []
+    eval_mode = res.get("evaluation_mode") or ("call_and_riat" if criteria else "riat_only")
+
+    def _bump_chart_reset(nonce_key: str) -> None:
+        st.session_state[nonce_key] = int(st.session_state.get(nonce_key, 0)) + 1
+
+    radar_cfg = {
+        "displaylogo": False,
+        "scrollZoom": False,
+        "modeBarButtonsToRemove": ["lasso2d", "select2d", "autoScale2d"],
+    }
+
+    def _render_riat_section() -> None:
+        if not riat_dims:
+            return
+        with st.container(border=True):
+            riat_avg = sum(float(x.get("score", 0)) for x in riat_dims) / len(riat_dims)
+            st.markdown(f"### {t['riat_heading']} — {t['riat_avg_lbl']}: {riat_avg:.1f}%")
+            r_chart_col, r_bars_col = st.columns([1.15, 1], gap="large")
+            with r_chart_col:
+                riat_nonce = int(st.session_state.get("riat_radar_nonce", 0))
+                st.plotly_chart(
+                    _build_riat_radar_chart(riat_dims, lang, theme, t),
+                    width="stretch",
+                    config=radar_cfg,
+                    key=f"riat_radar_{analysis['code']}_{riat_nonce}",
+                )
+                st.button(
+                    t["btn_reset_chart"],
+                    key=f"btn_reset_riat_radar_{analysis['code']}",
+                    type="secondary",
+                    on_click=_bump_chart_reset,
+                    args=("riat_radar_nonce",),
+                )
+            with r_bars_col:
+                for item in riat_dims:
+                    dim_key = str(item.get("dimension", ""))
+                    meta = backend.RIAT_DIMENSIONS.get(dim_key)
+                    lbl = f"{meta['code']} {meta['label'][lang]}" if meta else dim_key
+                    sc = max(0.0, min(100.0, float(item.get("score", 0))))
+                    bcol = "#198754" if sc >= 75 else ("#e6a700" if sc >= 50 else "#dc3545")
+                    st.markdown(
+                        f'<div class="bar-row"><span class="bar-name">{html.escape(lbl)}</span>'
+                        f'<div class="bar-track"><div class="bar-fill" style="width:{sc:.1f}%; background:{bcol};"></div></div>'
+                        f'<span class="bar-val">{sc:.0f}%</span></div>',
+                        unsafe_allow_html=True,
+                    )
+
+    def _render_riat_details_section() -> None:
+        if not riat_dims:
+            return
+
+        def _render_dim_grid(items: list[dict[str, Any]], show_tag: bool) -> None:
+            col_a, col_b = st.columns(2, gap="medium")
+            for idx, item in enumerate(items):
+                dim_key = str(item.get("dimension", ""))
+                meta = backend.RIAT_DIMENSIONS.get(dim_key)
+                lbl = f"{meta['code']} — {meta['label'][lang]}" if meta else dim_key
+                sc = max(0.0, min(100.0, float(item.get("score", 0))))
+                bcol = "#198754" if sc >= 75 else ("#e6a700" if sc >= 50 else "#dc3545")
+                tag_html = ""
+                if show_tag:
+                    is_lnk = bool(item.get("linked_to_call", False))
+                    tag_lbl = t["riat_tag_linked"] if is_lnk else t["riat_tag_complementary"]
+                    tag_bg = "#e6f5fb" if is_lnk else "#eef1f4"
+                    tag_fg = "#006894" if is_lnk else "#5c6770"
+                    tag_html = (
+                        f'<span class="status-pill" style="background:{tag_bg}; color:{tag_fg}; '
+                        f'font-weight:600; margin-right:6px;">{html.escape(tag_lbl)}</span>'
+                    )
+                target_col = col_a if (idx % 2 == 0) else col_b
+                with target_col:
+                    ev_html = (
+                        f'<p class="small" style="margin:4px 0;"><strong>{html.escape(t["crit_evidence"])}</strong> '
+                        f'{html.escape(str(item["evidence"]))}</p>'
+                        if item.get("evidence")
+                        else ""
+                    )
+                    gap_html = (
+                        f'<p class="small muted" style="margin:4px 0 0;"><strong>{html.escape(t["crit_gap"])}</strong> '
+                        f'{html.escape(str(item["gap"]))}</p>'
+                        if item.get("gap")
+                        else ""
+                    )
+                    st.markdown(
+                        f'<div class="card-box" style="padding:14px 16px; margin-bottom:10px; border-left:4px solid {bcol};">'
+                        f'<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">'
+                        f'<strong>{html.escape(lbl)}</strong>'
+                        f'<div>{tag_html}<span class="status-pill" style="background:{bcol}; color:#fff; font-weight:700;">{sc:.0f}%</span></div>'
+                        f'</div>{ev_html}{gap_html}</div>',
+                        unsafe_allow_html=True,
+                    )
+
+        st.write("")
+        with st.container(border=True):
+            st.markdown(f"### {t['riat_details_heading']}")
+            linked_dims = [d for d in riat_dims if d.get("linked_to_call")]
+            other_dims = [d for d in riat_dims if not d.get("linked_to_call")]
+            if criteria and linked_dims:
+                st.markdown(f"#### {t['riat_details_sub_linked']} ({len(linked_dims)})")
+                _render_dim_grid(linked_dims, show_tag=True)
+                if other_dims:
+                    st.write("")
+                    st.markdown(f"#### {t['riat_details_sub_other']} ({len(other_dims)})")
+                    _render_dim_grid(other_dims, show_tag=True)
+            else:
+                _render_dim_grid(riat_dims, show_tag=False)
+
+    if not criteria:
+        mode_msg = (
+            t["mode_riat_only_no_criteria"]
+            if eval_mode == "riat_only_no_call_criteria"
+            else t["mode_riat_only_no_call"]
         )
-
-        criteria = res.get("criteria_evaluation") or []
-        elig = res.get("eligibility_checks") or []
-        riat_dims = res.get("riat_dimensions") or []
-        eval_mode = res.get("evaluation_mode") or ("call_and_riat" if criteria else "riat_only")
-
-        def _render_riat_section() -> None:
-            if not riat_dims:
-                return
+        st.info(mode_msg)
+        _render_riat_section()
+        st.write("")
+        c_left, c_right = st.columns([1, 1.15], gap="large")
+        with c_left:
+            if elig:
+                with st.container(border=True):
+                    st.markdown(f"### {t['elig_heading']}")
+                    rows = []
+                    for e in elig:
+                        st_raw = str(e.get("status", "parcial")).lower()
+                        cls = "st-ok" if st_raw == "cumprido" else ("st-err" if st_raw == "em_falta" else "st-warn")
+                        lbl = t.get(f"status_{st_raw}", t["status_parcial"])
+                        rows.append(
+                            f'<li><span class="status-pill {cls}">{lbl}</span>'
+                            f'<div><strong>{html.escape(str(e.get("requirement", "")))}</strong><br>'
+                            f'<span class="small muted">{html.escape(str(e.get("note", "")))}</span></div></li>'
+                        )
+                    st.markdown(f'<ul class="elig-list">{"".join(rows)}</ul>', unsafe_allow_html=True)
+                st.write("")
             with st.container(border=True):
-                riat_avg = sum(float(x.get("score", 0)) for x in riat_dims) / len(riat_dims)
-                st.markdown(f"### {t['riat_heading']} — {t['riat_avg_lbl']}: {riat_avg:.1f}%")
-                r_chart_col, r_bars_col = st.columns([1.15, 1], gap="large")
-                with r_chart_col:
-                    st.plotly_chart(_build_riat_radar_chart(riat_dims, lang, theme, t), width="stretch")
-                with r_bars_col:
-                    for item in riat_dims:
-                        dim_key = str(item.get("dimension", ""))
-                        meta = backend.RIAT_DIMENSIONS.get(dim_key)
-                        lbl = f"{meta['code']} {meta['label'][lang]}" if meta else dim_key
-                        sc = max(0.0, min(100.0, float(item.get("score", 0))))
-                        bcol = "#198754" if sc >= 75 else ("#e6a700" if sc >= 50 else "#dc3545")
-                        st.markdown(
-                            f'<div class="bar-row"><span class="bar-name">{html.escape(lbl)}</span>'
-                            f'<div class="bar-track"><div class="bar-fill" style="width:{sc:.1f}%; background:{bcol};"></div></div>'
-                            f'<span class="bar-val">{sc:.0f}%</span></div>',
-                            unsafe_allow_html=True,
-                        )
-                with st.expander(t["riat_details_exp"], expanded=False):
-                    for item in riat_dims:
-                        dim_key = str(item.get("dimension", ""))
-                        meta = backend.RIAT_DIMENSIONS.get(dim_key)
-                        lbl = f"{meta['code']} — {meta['label'][lang]}" if meta else dim_key
-                        sc = float(item.get("score", 0))
-                        st.markdown(f"**{lbl} ({sc:.0f}%)**")
-                        if item.get("evidence"):
-                            st.caption(f"{t['crit_evidence']} {item['evidence']}")
-                        if item.get("gap"):
-                            st.caption(f"{t['crit_gap']} {item['gap']}")
-
-        if not criteria:
-            mode_msg = (
-                t["mode_riat_only_no_criteria"]
-                if eval_mode == "riat_only_no_call_criteria"
-                else t["mode_riat_only_no_call"]
-            )
-            st.info(mode_msg)
-            _render_riat_section()
-            st.write("")
-            c_left, c_right = st.columns([1.15, 1], gap="large")
-            with c_left:
-                with st.container(border=True):
-                    st.markdown(f"### {t['recs_heading']}")
-                    recs = res.get("recommendations") or []
-                    for idx, rec in enumerate(recs, start=1):
-                        pr = str(rec.get("priority", "media")).lower()
-                        pr_lbl = t.get(f"prio_{pr}", t["prio_media"])
-                        with st.expander(f"[{pr_lbl.upper()}] {rec.get('criterion', '')} — {rec.get('section', '')}", expanded=(idx <= 2)):
-                            st.write(f"**{t['rec_section']}** {rec.get('section', '')}")
-                            st.write(f"**{t['rec_issue']}** {rec.get('issue', '')}")
-                            st.write(f"**{t['rec_suggestion']}** {rec.get('suggestion', '')}")
-            with c_right:
-                if elig:
-                    with st.container(border=True):
-                        st.markdown(f"### {t['elig_heading']}")
-                        rows = []
-                        for e in elig:
-                            st_raw = str(e.get("status", "parcial")).lower()
-                            cls = "st-ok" if st_raw == "cumprido" else ("st-err" if st_raw == "em_falta" else "st-warn")
-                            lbl = t.get(f"status_{st_raw}", t["status_parcial"])
-                            rows.append(
-                                f'<li><span class="status-pill {cls}">{lbl}</span>'
-                                f'<div><strong>{html.escape(str(e.get("requirement", "")))}</strong><br>'
-                                f'<span class="small muted">{html.escape(str(e.get("note", "")))}</span></div></li>'
-                            )
-                        st.markdown(f'<ul class="elig-list">{"".join(rows)}</ul>', unsafe_allow_html=True)
-                    st.write("")
-                with st.container(border=True):
-                    st.markdown(f"#### {t['strengths_heading']}")
-                    for s in (res.get("strengths") or []):
-                        st.markdown(f'<div class="strength-item">{html.escape(str(s))}</div>', unsafe_allow_html=True)
-                    st.markdown(f"#### {t['risks_heading']}")
-                    for r in (res.get("risks") or []):
-                        st.markdown(f'<div class="risk-item">{html.escape(str(r))}</div>', unsafe_allow_html=True)
-        else:
-            c_left, c_right = st.columns([1.1, 1], gap="large")
-            with c_left:
-                with st.container(border=True):
-                    st.markdown(f"### {t['crit_heading']}")
-                    st.plotly_chart(_build_criteria_chart(criteria, theme), width="stretch")
-                    for item in criteria:
-                        sc = max(0.0, min(100.0, float(item.get("score", 0))))
-                        bcol = "#198754" if sc >= 75 else ("#e6a700" if sc >= 50 else "#dc3545")
-                        w_txt = f" ({item['weight']})" if item.get("weight") and item.get("weight") != "N/D" else ""
-                        st.markdown(
-                            f'<div class="bar-row"><span class="bar-name">{html.escape(str(item.get("criterion", "")) + w_txt)}</span>'
-                            f'<div class="bar-track"><div class="bar-fill" style="width:{sc:.1f}%; background:{bcol};"></div></div>'
-                            f'<span class="bar-val">{sc:.0f}%</span></div>',
-                            unsafe_allow_html=True,
-                        )
-                        if item.get("evidence"):
-                            st.caption(f"{t['crit_evidence']} {item['evidence']}")
-                        if item.get("gap"):
-                            st.caption(f"{t['crit_gap']} {item['gap']}")
-
-                if elig:
-                    st.write("")
-                    with st.container(border=True):
-                        st.markdown(f"### {t['elig_heading']}")
-                        rows = []
-                        for e in elig:
-                            st_raw = str(e.get("status", "parcial")).lower()
-                            cls = "st-ok" if st_raw == "cumprido" else ("st-err" if st_raw == "em_falta" else "st-warn")
-                            lbl = t.get(f"status_{st_raw}", t["status_parcial"])
-                            rows.append(
-                                f'<li><span class="status-pill {cls}">{lbl}</span>'
-                                f'<div><strong>{html.escape(str(e.get("requirement", "")))}</strong><br>'
-                                f'<span class="small muted">{html.escape(str(e.get("note", "")))}</span></div></li>'
-                            )
-                        st.markdown(f'<ul class="elig-list">{"".join(rows)}</ul>', unsafe_allow_html=True)
-
-            with c_right:
-                with st.container(border=True):
-                    st.markdown(f"### {t['recs_heading']}")
-                    recs = res.get("recommendations") or []
-                    for idx, rec in enumerate(recs, start=1):
-                        pr = str(rec.get("priority", "media")).lower()
-                        pr_lbl = t.get(f"prio_{pr}", t["prio_media"])
-                        with st.expander(f"[{pr_lbl.upper()}] {rec.get('criterion', '')} — {rec.get('section', '')}", expanded=(idx <= 2)):
-                            st.write(f"**{t['rec_section']}** {rec.get('section', '')}")
-                            st.write(f"**{t['rec_issue']}** {rec.get('issue', '')}")
-                            st.write(f"**{t['rec_suggestion']}** {rec.get('suggestion', '')}")
-
-                st.write("")
-                with st.container(border=True):
-                    st.markdown(f"#### {t['strengths_heading']}")
-                    for s in (res.get("strengths") or []):
-                        st.markdown(f'<div class="strength-item">{html.escape(str(s))}</div>', unsafe_allow_html=True)
-                    st.markdown(f"#### {t['risks_heading']}")
-                    for r in (res.get("risks") or []):
-                        st.markdown(f'<div class="risk-item">{html.escape(str(r))}</div>', unsafe_allow_html=True)
-
-            if riat_dims:
-                st.write("")
-                _render_riat_section()
+                st.markdown(f"#### {t['strengths_heading']}")
+                for s in (res.get("strengths") or []):
+                    st.markdown(f'<div class="strength-item">{html.escape(str(s))}</div>', unsafe_allow_html=True)
+                st.markdown(f"#### {t['risks_heading']}")
+                for r in (res.get("risks") or []):
+                    st.markdown(f'<div class="risk-item">{html.escape(str(r))}</div>', unsafe_allow_html=True)
+        with c_right:
+            with st.container(border=True):
+                st.markdown(f"### {t['recs_heading']}")
+                recs = res.get("recommendations") or []
+                for idx, rec in enumerate(recs, start=1):
+                    pr = str(rec.get("priority", "media")).lower()
+                    pr_lbl = t.get(f"prio_{pr}", t["prio_media"])
+                    with st.expander(f"[{pr_lbl.upper()}] {rec.get('criterion', '')} — {rec.get('section', '')}", expanded=(idx <= 2)):
+                        st.write(f"**{t['rec_section']}** {rec.get('section', '')}")
+                        st.write(f"**{t['rec_issue']}** {rec.get('issue', '')}")
+                        st.write(f"**{t['rec_suggestion']}** {rec.get('suggestion', '')}")
+        _render_riat_details_section()
     else:
-        st.info(t["rep_empty"])
-        st.button(t["btn_back"], key="btn_reports_back", on_click=_set_page, args=("client",))
+        c_left, c_right = st.columns([1.1, 1], gap="large")
+        with c_left:
+            with st.container(border=True):
+                st.markdown(f"### {t['crit_heading']}")
+                crit_nonce = int(st.session_state.get("crit_radar_nonce", 0))
+                st.plotly_chart(
+                    _build_criteria_chart(criteria, theme),
+                    width="stretch",
+                    config=radar_cfg,
+                    key=f"crit_chart_{analysis['code']}_{crit_nonce}",
+                )
+                if len(criteria) >= 3:
+                    st.button(
+                        t["btn_reset_chart"],
+                        key=f"btn_reset_crit_radar_{analysis['code']}",
+                        type="secondary",
+                        on_click=_bump_chart_reset,
+                        args=("crit_radar_nonce",),
+                    )
+                for item in criteria:
+                    sc = max(0.0, min(100.0, float(item.get("score", 0))))
+                    bcol = "#198754" if sc >= 75 else ("#e6a700" if sc >= 50 else "#dc3545")
+                    w_txt = f" ({item['weight']})" if item.get("weight") and item.get("weight") != "N/D" else ""
+                    st.markdown(
+                        f'<div class="bar-row"><span class="bar-name">{html.escape(str(item.get("criterion", "")) + w_txt)}</span>'
+                        f'<div class="bar-track"><div class="bar-fill" style="width:{sc:.1f}%; background:{bcol};"></div></div>'
+                        f'<span class="bar-val">{sc:.0f}%</span></div>',
+                        unsafe_allow_html=True,
+                    )
+                    rel_keys = item.get("related_riat_dimensions") or []
+                    rel_names = [
+                        f"{backend.RIAT_DIMENSIONS[rk]['code']} {backend.RIAT_DIMENSIONS[rk]['label'][lang]}"
+                        for rk in rel_keys if rk in backend.RIAT_DIMENSIONS
+                    ]
+                    if rel_names:
+                        st.caption(f"{t['crit_related_riat']} {', '.join(rel_names)}")
+                    if item.get("evidence"):
+                        st.caption(f"{t['crit_evidence']} {item['evidence']}")
+                    if item.get("gap"):
+                        st.caption(f"{t['crit_gap']} {item['gap']}")
 
-    st.write("")
+            if elig:
+                st.write("")
+                with st.container(border=True):
+                    st.markdown(f"### {t['elig_heading']}")
+                    rows = []
+                    for e in elig:
+                        st_raw = str(e.get("status", "parcial")).lower()
+                        cls = "st-ok" if st_raw == "cumprido" else ("st-err" if st_raw == "em_falta" else "st-warn")
+                        lbl = t.get(f"status_{st_raw}", t["status_parcial"])
+                        rows.append(
+                            f'<li><span class="status-pill {cls}">{lbl}</span>'
+                            f'<div><strong>{html.escape(str(e.get("requirement", "")))}</strong><br>'
+                            f'<span class="small muted">{html.escape(str(e.get("note", "")))}</span></div></li>'
+                        )
+                    st.markdown(f'<ul class="elig-list">{"".join(rows)}</ul>', unsafe_allow_html=True)
+
+        with c_right:
+            with st.container(border=True):
+                st.markdown(f"#### {t['strengths_heading']}")
+                for s in (res.get("strengths") or []):
+                    st.markdown(f'<div class="strength-item">{html.escape(str(s))}</div>', unsafe_allow_html=True)
+                st.markdown(f"#### {t['risks_heading']}")
+                for r in (res.get("risks") or []):
+                    st.markdown(f'<div class="risk-item">{html.escape(str(r))}</div>', unsafe_allow_html=True)
+
+            st.write("")
+            with st.container(border=True):
+                st.markdown(f"### {t['recs_heading']}")
+                recs = res.get("recommendations") or []
+                for idx, rec in enumerate(recs, start=1):
+                    pr = str(rec.get("priority", "media")).lower()
+                    pr_lbl = t.get(f"prio_{pr}", t["prio_media"])
+                    with st.expander(f"[{pr_lbl.upper()}] {rec.get('criterion', '')} — {rec.get('section', '')}", expanded=(idx <= 2)):
+                        st.write(f"**{t['rec_section']}** {rec.get('section', '')}")
+                        st.write(f"**{t['rec_issue']}** {rec.get('issue', '')}")
+                        st.write(f"**{t['rec_suggestion']}** {rec.get('suggestion', '')}")
+
+        if riat_dims:
+            st.write("")
+            _render_riat_section()
+            _render_riat_details_section()
+
+
+def _render_reports_history_page(t: dict[str, Any], active_company: dict[str, Any]) -> None:
+    st.markdown(
+        f'<div class="section-head-inline"><div class="eyebrow">{t["rep_eyebrow"]}</div>'
+        f'<h2 class="section-title">{t["rep_title"]}</h2><p class="muted">{t["rep_sub"]}</p></div>',
+        unsafe_allow_html=True,
+    )
+
     with st.container(border=True):
         st.markdown(f"### {t['hist_title']}")
         sc1, sc2, sc3 = st.columns([1.8, 0.9, 1.5], vertical_alignment="bottom")
@@ -1291,6 +1469,7 @@ def _render_reports_page(
                 found = backend.get_analysis_by_code(q_code)
                 if found:
                     st.session_state.current_analysis_code = found["code"]
+                    st.session_state.page = "result"
                     st.rerun()
                 else:
                     st.warning(t["code_not_found"])
@@ -1311,6 +1490,7 @@ def _render_reports_page(
                 with c3:
                     if st.button(t["btn_open_report"], key=f"open_{rec['code']}", width="stretch"):
                         st.session_state.current_analysis_code = rec["code"]
+                        st.session_state.page = "result"
                         st.rerun()
                 with c4:
                     if st.button(t["btn_delete_report"], key=f"del_{rec['code']}", width="stretch"):
@@ -1318,6 +1498,202 @@ def _render_reports_page(
                         if st.session_state.current_analysis_code == rec["code"]:
                             st.session_state.current_analysis_code = None
                         st.rerun()
+
+    st.write("")
+    st.button(t["btn_new_analysis"], key="btn_hist_new_an", type="primary", on_click=_set_page, args=("analyze",))
+
+
+def _render_admin_page(lang: str, t: dict[str, Any]) -> None:
+    st.markdown(
+        f'<div class="section-head-inline"><div class="eyebrow">{t["admin_eyebrow"]}</div>'
+        f'<h2 class="section-title">{t["admin_title"]}</h2><p class="muted">{t["admin_sub"]}</p></div>',
+        unsafe_allow_html=True,
+    )
+
+    if not st.session_state.is_admin:
+        with st.form("admin_login_form"):
+            st.markdown(f"### {t['admin_login_title']}")
+            st.caption(t["admin_login_desc"])
+            pwd = st.text_input(t["admin_pwd_lbl"], type="password", key="admin_pwd_in")
+            if st.form_submit_button(t["btn_admin_login"], type="primary"):
+                if pwd.strip() == backend.get_admin_password():
+                    st.session_state.is_admin = True
+                    st.rerun()
+                else:
+                    st.error(t["admin_pwd_err"])
+        return
+
+    top_a1, top_a2 = st.columns([4.6, 1.4], vertical_alignment="center")
+    with top_a2:
+        st.button(t["btn_admin_logout"], key="btn_admin_exit", type="secondary", width="stretch", on_click=_logout_admin)
+
+    companies = backend.list_companies()
+    all_records = backend.list_analyses(company_id=None)
+
+    # KPIs globais
+    avg_global = (
+        sum(float(r["overall_score"]) for r in all_records) / len(all_records)
+        if all_records
+        else 0.0
+    )
+    gemini_cnt = sum(1 for r in all_records if r.get("ai_mode") == "gemini")
+    k1, k2, k3, k4 = st.columns(4, gap="medium")
+    for col, lbl, val in (
+        (k1, t["admin_kpi_companies"], str(len(companies))),
+        (k2, t["admin_kpi_analyses"], str(len(all_records))),
+        (k3, t["admin_kpi_avg"], f"{avg_global:.1f}%"),
+        (k4, t["admin_kpi_gemini"], f"{gemini_cnt} / {len(all_records)}"),
+    ):
+        with col:
+            st.markdown(
+                f'<div class="card-box" style="padding:16px 18px; text-align:center;">'
+                f'<div class="small muted" style="font-weight:600;">{html.escape(lbl)}</div>'
+                f'<div style="font-family:Space Grotesk,sans-serif; font-size:1.55rem; font-weight:700; color:var(--primary-dark); margin-top:4px;">{html.escape(val)}</div>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+
+    st.write("")
+    with st.container(border=True):
+        st.markdown(f"### {t['admin_all_sims']}")
+        f1, f2 = st.columns([1.4, 1.6], gap="medium")
+        with f1:
+            comp_opts = [t["admin_all_companies"]] + [f"{c['name']} (NIF {c['nif']})" for c in companies]
+            sel_comp_lbl = st.selectbox(t["admin_filter_company"], comp_opts, key="admin_comp_filter")
+        with f2:
+            q_search = st.text_input(t["admin_search_lbl"], value="", key="admin_search_in").strip().lower()
+
+        filtered = all_records
+        if sel_comp_lbl != t["admin_all_companies"]:
+            idx_c = comp_opts.index(sel_comp_lbl) - 1
+            sel_cid = companies[idx_c]["id"]
+            filtered = [r for r in filtered if r["company_id"] == sel_cid]
+        if q_search:
+            filtered = [
+                r for r in filtered
+                if q_search in r["code"].lower()
+                or q_search in r["title"].lower()
+                or q_search in r["company_name"].lower()
+            ]
+
+        if not filtered:
+            st.caption(t["hist_empty"])
+        else:
+            lvl_names = {"high": t["level_high"], "mid": t["level_mid"], "low": t["level_low"]}
+            for rec in filtered:
+                c1, c2, c3, c4, c5 = st.columns([2.5, 1.0, 0.75, 0.75, 0.65], vertical_alignment="center")
+                with c1:
+                    st.markdown(
+                        f"**{rec['code']}** — {rec['company_name']} (NIF {rec['company_nif']}) | *{rec['title']}* ({str(rec['created_at'])[:10]})"
+                    )
+                with c2:
+                    st.markdown(f"**{rec['overall_score']:.1f}%** ({lvl_names[rec['level_key']]})")
+                with c3:
+                    is_auditing = st.session_state.admin_audit_code == rec["code"]
+                    if st.button(
+                        t["btn_admin_audit"],
+                        key=f"adm_aud_{rec['code']}",
+                        type="primary" if is_auditing else "secondary",
+                        width="stretch",
+                    ):
+                        st.session_state.admin_audit_code = rec["code"]
+                        st.rerun()
+                with c4:
+                    if st.button(t["btn_open_report"], key=f"adm_open_{rec['code']}", width="stretch"):
+                        st.session_state.current_analysis_code = rec["code"]
+                        st.session_state.page = "result"
+                        st.rerun()
+                with c5:
+                    if st.button(t["btn_delete_report"], key=f"adm_del_{rec['code']}", width="stretch"):
+                        backend.delete_analysis(rec["code"])
+                        if st.session_state.admin_audit_code == rec["code"]:
+                            st.session_state.admin_audit_code = None
+                        if st.session_state.current_analysis_code == rec["code"]:
+                            st.session_state.current_analysis_code = None
+                        st.rerun()
+
+    st.write("")
+    audit_analysis = (
+        backend.get_analysis_by_code(st.session_state.admin_audit_code)
+        if st.session_state.admin_audit_code
+        else None
+    )
+    if audit_analysis is None:
+        st.info(t["admin_select_hint"])
+        return
+
+    audit = backend.build_admin_audit_report(audit_analysis, lang=lang)
+    audit_pdf = backend.generate_admin_audit_pdf(audit_analysis, lang=lang)
+
+    with st.container(border=True):
+        st.markdown(f"### {t['admin_audit_heading']} — `{audit['code']}`")
+        ab1, ab2 = st.columns([1.2, 1.0], gap="small")
+        with ab1:
+            st.download_button(
+                t["btn_download_audit_pdf"],
+                data=audit_pdf,
+                file_name=f"RIATOTAI_AUDIT_{audit['code']}.pdf",
+                mime="application/pdf",
+                type="primary",
+                width="stretch",
+            )
+        with ab2:
+            st.download_button(
+                t["btn_download_audit_json"],
+                data=json.dumps(audit, ensure_ascii=False, indent=2),
+                file_name=f"RIATOTAI_AUDIT_{audit['code']}.json",
+                mime="application/json",
+                width="stretch",
+            )
+
+        st.write("")
+        st.markdown(f"#### {t['admin_sec_telemetry']}")
+        elapsed_txt = f"{audit['elapsed_seconds']:.2f}s" if audit["elapsed_seconds"] is not None else "N/D"
+        temp_txt = str(audit["temperature"]) if audit["temperature"] is not None else "N/D"
+        crit_avg_txt = f"{audit['criteria_avg']:.1f}%" if audit["criteria_avg"] is not None else "N/D"
+        st.markdown(
+            f"""
+<div class="card-box" style="padding:16px 20px; margin-bottom:12px;">
+<dl class="kv">
+<dt>Motor / Modelo IA</dt><dd>{html.escape(audit['ai_mode'].upper())} — {html.escape(audit['model_used'])}</dd>
+<dt>Modo de avaliação</dt><dd>{html.escape(audit['evaluation_mode'])}</dd>
+<dt>Tempo / Temperatura</dt><dd>{html.escape(elapsed_txt)} | temperature={html.escape(temp_txt)}</dd>
+<dt>Score Global vs. Média RIAT</dt><dd>{audit['overall_score']:.1f}% | RIAT: {audit['riat_avg']:.1f}% | Edital: {crit_avg_txt}</dd>
+<dt>Cobertura RIAT (16 Dimensões)</dt><dd>{audit['linked_riat_count']} ligada(s) ao edital | {audit['complementary_riat_count']} complementar(es) | Faixas: &gt;=75% ({audit['distribution']['high']}), 50-74% ({audit['distribution']['mid']}), &lt;50% ({audit['distribution']['low']})</dd>
+</dl>
+</div>
+""",
+            unsafe_allow_html=True,
+        )
+
+        st.markdown(f"#### {t['admin_sec_pipeline']}")
+        for st_item in audit["steps"]:
+            st.markdown(
+                f'<div class="benefit-item" style="margin-bottom:8px;">'
+                f'<strong>{html.escape(st_item["step"])}</strong>'
+                f'<span>{html.escape(st_item["detail"])}</span></div>',
+                unsafe_allow_html=True,
+            )
+
+        st.write("")
+        st.markdown(f"#### {t['admin_sec_drivers']}")
+        d1, d2 = st.columns(2, gap="medium")
+        with d1:
+            for nm, sc in audit["strongest_dims"]:
+                st.markdown(f'<div class="strength-item"><strong>{html.escape(nm)}</strong> — {sc:.0f}%</div>', unsafe_allow_html=True)
+        with d2:
+            for nm, sc in audit["weakest_dims"]:
+                st.markdown(f'<div class="risk-item"><strong>{html.escape(nm)}</strong> — {sc:.0f}%</div>', unsafe_allow_html=True)
+
+        st.write("")
+        st.markdown(f"#### {t['admin_sec_prompt']}")
+        with st.expander(t["admin_exp_prompt"], expanded=False):
+            if audit["prompt_instructions"]:
+                st.code(audit["prompt_instructions"], language="text")
+            else:
+                st.caption("Trace de prompt indisponível para análises anteriores à ativação do Modo Administrador.")
+        with st.expander(t["admin_exp_raw"], expanded=False):
+            st.json(audit_analysis["result"])
 
 
 def _render_about_page(t: dict[str, Any]) -> None:
@@ -1367,7 +1743,7 @@ _active_company = (
 )
 if st.session_state.active_company_id is not None and _active_company is None:
     st.session_state.active_company_id = None
-if _active_company is None and st.session_state.page in ("analyze", "reports"):
+if _active_company is None and not st.session_state.is_admin and st.session_state.page in ("analyze", "reports", "result"):
     st.session_state.page = "client"
 
 _inject_styles(_theme)
@@ -1384,8 +1760,12 @@ elif _page == "client":
     _render_client_page(_t, _active_company)
 elif _page == "analyze" and _active_company is not None:
     _render_analyze_page(_lang, _t, _active_company)
+elif _page == "result" and (_active_company is not None or st.session_state.is_admin):
+    _render_result_page(_logo_light_uri, _lang, _theme, _t, _active_company)
 elif _page == "reports" and _active_company is not None:
-    _render_reports_page(_logo_light_uri, _lang, _theme, _t, _active_company)
+    _render_reports_history_page(_t, _active_company)
+elif _page == "admin":
+    _render_admin_page(_lang, _t)
 elif _page == "about":
     _render_about_page(_t)
 
