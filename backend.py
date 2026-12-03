@@ -63,18 +63,43 @@ def _read_env_file(env_path: Path = ENV_PATH) -> dict[str, str]:
     return values
 
 
+def _read_streamlit_secret(key: str) -> str:
+    """Lê um segredo do Streamlit Community Cloud (st.secrets), se disponível."""
+    try:
+        import streamlit as st  # noqa: PLC0415
+
+        val = st.secrets.get(key, "")
+        return str(val).strip() if val is not None else ""
+    except Exception:
+        return ""
+
+
 def get_gemini_config() -> tuple[str, str]:
-    """Devolve (api_key, model) a partir do ambiente ou do ficheiro local .env."""
+    """Devolve (api_key, model) a partir do ambiente, .env ou st.secrets (Streamlit Cloud)."""
     env_vals = _read_env_file()
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip() or env_vals.get("GEMINI_API_KEY", "").strip()
-    model = os.environ.get("GEMINI_MODEL", "").strip() or env_vals.get("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL
+    api_key = (
+        os.environ.get("GEMINI_API_KEY", "").strip()
+        or env_vals.get("GEMINI_API_KEY", "").strip()
+        or _read_streamlit_secret("GEMINI_API_KEY")
+    )
+    model = (
+        os.environ.get("GEMINI_MODEL", "").strip()
+        or env_vals.get("GEMINI_MODEL", "").strip()
+        or _read_streamlit_secret("GEMINI_MODEL")
+        or DEFAULT_GEMINI_MODEL
+    )
     return api_key, model
 
 
 def get_admin_password() -> str:
-    """Lê ADMIN_PASSWORD do ambiente ou .env (predefinição académica: riatotai-admin)."""
+    """Lê ADMIN_PASSWORD do ambiente, .env ou st.secrets (predefinição académica: riatotai-admin)."""
     env_file = _read_env_file()
-    return (os.environ.get("ADMIN_PASSWORD") or env_file.get("ADMIN_PASSWORD") or "riatotai-admin").strip()
+    return (
+        os.environ.get("ADMIN_PASSWORD", "").strip()
+        or env_file.get("ADMIN_PASSWORD", "").strip()
+        or _read_streamlit_secret("ADMIN_PASSWORD")
+        or "riatotai-admin"
+    )
 
 
 _LAST_GEMINI_MODEL: str = DEFAULT_GEMINI_MODEL
