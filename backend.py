@@ -197,6 +197,8 @@ def init_db(db_path: Path | None = None) -> None:
         cols = {str(r["name"]) for r in conn.execute("PRAGMA table_info(companies)").fetchall()}
         if "password_hash" not in cols:
             conn.execute("ALTER TABLE companies ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''")
+        # Remove conta de exemplo legada BioPlast caso exista sem palavra-passe
+        conn.execute("DELETE FROM companies WHERE nif = '509123456' AND password_hash = ''")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS analyses (
