@@ -19,7 +19,6 @@ st.set_page_config(
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 
 backend.init_db()
-backend.seed_demo_company_if_empty()
 
 TRANSLATIONS: dict[str, dict[str, Any]] = {
     "PT": {
@@ -96,15 +95,25 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         # Área de Cliente
         "client_eyebrow": "Área de Cliente",
         "client_title": "Identificação da Entidade Candidata",
-        "client_sub": "Inicie sessão pelo NIF ou registe a empresa na primeira visita para aceder ao analisador de candidaturas e ao histórico SQL.",
-        "tab_existing_client": "Já sou cliente (Acesso rápido)",
-        "tab_new_client": "1ª visita — Registar nova empresa",
+        "client_sub": "Inicie sessão com o seu NIF ou email e palavra-passe, ou crie uma nova conta de empresa para aceder ao analisador e ao histórico SQL.",
+        "tab_existing_client": "Iniciar Sessão",
+        "tab_new_client": "Criar Conta",
         "tab_admin_login": "Administrador",
-        "login_select_lbl": "Selecionar empresa registada",
-        "btn_login_select": "Entrar com empresa selecionada",
-        "login_nif_lbl": "Ou aceder diretamente pelo NIF (9 dígitos)",
-        "btn_login_nif": "Entrar por NIF",
-        "nif_not_found": "Nenhuma empresa encontrada com esse NIF. Registe-a no separador '1ª visita'.",
+        "login_ident_lbl": "NIF ou Email de contacto",
+        "login_pwd_lbl": "Palavra-passe",
+        "btn_login_submit": "Entrar",
+        "err_invalid_creds": "Credenciais inválidas. Verifique o NIF/email e a palavra-passe.",
+        "lbl_password": "Palavra-passe (mín. 6 caracteres)",
+        "lbl_password_confirm": "Confirmar palavra-passe",
+        "lbl_password_current": "Palavra-passe atual",
+        "lbl_password_new": "Nova palavra-passe (mín. 6 caracteres)",
+        "lbl_password_optional": "Nova palavra-passe (deixe vazio para manter)",
+        "err_pwd_mismatch": "As palavras-passe não coincidem.",
+        "err_pwd_short": "A palavra-passe deve ter pelo menos 6 caracteres.",
+        "err_pwd_current_wrong": "A palavra-passe atual está incorreta.",
+        "sec_change_pwd": "Alterar palavra-passe",
+        "btn_change_pwd": "Atualizar palavra-passe",
+        "msg_pwd_updated": "Palavra-passe atualizada com sucesso.",
         "client_welcome": "Sessão ativa",
         "client_history_count": "{n} análise(s) guardada(s) no histórico SQL",
         "btn_view_history": "Ver histórico",
@@ -365,15 +374,25 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         # Client Area
         "client_eyebrow": "Client Area",
         "client_title": "Applicant Organization Identification",
-        "client_sub": "Sign in by Tax ID (NIF) or register your company on your first visit to access the proposal analyzer and SQL history.",
-        "tab_existing_client": "Existing client (Quick sign-in)",
-        "tab_new_client": "1st visit — Register new company",
+        "client_sub": "Sign in with your Tax ID (NIF) or email and password, or create a new company account to access the analyzer and SQL history.",
+        "tab_existing_client": "Sign In",
+        "tab_new_client": "Create Account",
         "tab_admin_login": "Administrator",
-        "login_select_lbl": "Select registered company",
-        "btn_login_select": "Sign in with selected company",
-        "login_nif_lbl": "Or sign in directly by Tax ID / NIF (9 digits)",
-        "btn_login_nif": "Sign in by NIF",
-        "nif_not_found": "No company found with that Tax ID / NIF. Please register under '1st visit'.",
+        "login_ident_lbl": "Tax ID (NIF) or Contact Email",
+        "login_pwd_lbl": "Password",
+        "btn_login_submit": "Sign In",
+        "err_invalid_creds": "Invalid credentials. Please check your NIF/email and password.",
+        "lbl_password": "Password (min. 6 characters)",
+        "lbl_password_confirm": "Confirm password",
+        "lbl_password_current": "Current password",
+        "lbl_password_new": "New password (min. 6 characters)",
+        "lbl_password_optional": "New password (leave blank to keep current)",
+        "err_pwd_mismatch": "Passwords do not match.",
+        "err_pwd_short": "Password must be at least 6 characters long.",
+        "err_pwd_current_wrong": "Current password is incorrect.",
+        "sec_change_pwd": "Change password",
+        "btn_change_pwd": "Update password",
+        "msg_pwd_updated": "Password updated successfully.",
         "client_welcome": "Active session",
         "client_history_count": "{n} analysis(es) stored in SQL history",
         "btn_view_history": "View history",
@@ -1015,38 +1034,39 @@ def _render_client_page(t: dict[str, Any], active_company: dict[str, Any] | None
                     })
                     st.success(t["msg_profile_updated"])
                     st.rerun()
+
+        st.write("")
+        with st.expander(t["sec_change_pwd"], expanded=False):
+            with st.form("change_pwd_form"):
+                cur_pwd = st.text_input(t["lbl_password_current"], type="password", key="chg_cur_pwd")
+                new_pwd = st.text_input(t["lbl_password_new"], type="password", key="chg_new_pwd")
+                new_pwd2 = st.text_input(t["lbl_password_confirm"], type="password", key="chg_new_pwd2")
+                if st.form_submit_button(t["btn_change_pwd"], type="primary"):
+                    if backend.authenticate_company(active_company["nif"], cur_pwd) is None:
+                        st.error(t["err_pwd_current_wrong"])
+                    elif len(new_pwd.strip()) < 6:
+                        st.error(t["err_pwd_short"])
+                    elif new_pwd.strip() != new_pwd2.strip():
+                        st.error(t["err_pwd_mismatch"])
+                    else:
+                        backend.update_company_password(active_company["id"], new_pwd)
+                        st.success(t["msg_pwd_updated"])
         return
 
     tab_existing, tab_new, tab_admin = st.tabs([t["tab_existing_client"], t["tab_new_client"], t["tab_admin_login"]])
     with tab_existing:
-        companies = backend.list_companies()
-        c_left, c_right = st.columns(2, gap="large")
-        with c_left:
-            with st.container(border=True):
-                if companies:
-                    idx = st.selectbox(
-                        t["login_select_lbl"],
-                        list(range(len(companies))),
-                        format_func=lambda i: f"{companies[i]['name']} (NIF {companies[i]['nif']})",
-                        key="login_select_company",
-                    )
-                    _, bcol = st.columns([0.55, 1.45])
-                    with bcol:
-                        if st.button(t["btn_login_select"], key="btn_login_select", type="primary", width="stretch"):
-                            st.session_state.active_company_id = companies[idx]["id"]
-                            st.rerun()
-        with c_right:
-            with st.container(border=True):
-                nif_in = st.text_input(t["login_nif_lbl"], value="", max_chars=9, key="login_nif_input")
-                _, bcol2 = st.columns([0.7, 1.3])
-                with bcol2:
-                    if st.button(t["btn_login_nif"], key="btn_login_nif", type="primary", width="stretch"):
-                        found = backend.get_company_by_nif(nif_in)
-                        if found:
-                            st.session_state.active_company_id = found["id"]
-                            st.rerun()
-                        else:
-                            st.warning(t["nif_not_found"])
+        with st.form("client_login_form"):
+            st.markdown(f'<div class="form-section-title">{t["tab_existing_client"]}</div>', unsafe_allow_html=True)
+            ident_in = st.text_input(t["login_ident_lbl"], value="", key="login_ident_in")
+            pwd_in = st.text_input(t["login_pwd_lbl"], type="password", key="login_pwd_in")
+            if st.form_submit_button(t["btn_login_submit"], type="primary"):
+                auth_comp = backend.authenticate_company(ident_in, pwd_in)
+                if auth_comp is not None:
+                    st.session_state.active_company_id = auth_comp["id"]
+                    st.session_state.page = "analyze"
+                    st.rerun()
+                else:
+                    st.error(t["err_invalid_creds"])
 
     with tab_new:
         with st.form("new_company_form"):
@@ -1056,25 +1076,37 @@ def _render_client_page(t: dict[str, Any], active_company: dict[str, Any] | None
                 name = st.text_input(t["lbl_company_name"], value="", key="new_name")
                 sector = st.text_input(t["lbl_sector"], value="", key="new_sec")
                 cname = st.text_input(t["lbl_contact_name"], value="", key="new_cn")
+                pwd1 = st.text_input(t["lbl_password"], type="password", key="new_pwd1")
             with c2:
                 nif = st.text_input(t["lbl_nif"], value="", max_chars=9, key="new_nif")
                 cae = st.text_input(t["lbl_cae"], value="", max_chars=5, key="new_cae")
                 cemail = st.text_input(t["lbl_contact_email"], value="", key="new_ce")
+                pwd2 = st.text_input(t["lbl_password_confirm"], type="password", key="new_pwd2")
             if st.form_submit_button(t["btn_register_client"], type="primary"):
                 if not name.strip() or not nif.strip():
                     st.error(t["err_required"])
+                elif len(pwd1.strip()) < 6:
+                    st.error(t["err_pwd_short"])
+                elif pwd1.strip() != pwd2.strip():
+                    st.error(t["err_pwd_mismatch"])
                 else:
-                    saved = backend.upsert_company({
-                        "nif": nif,
-                        "name": name,
-                        "sector": sector,
-                        "cae": cae,
-                        "contact_name": cname,
-                        "contact_email": cemail,
-                    })
-                    st.session_state.active_company_id = saved["id"]
-                    st.session_state.page = "analyze"
-                    st.rerun()
+                    try:
+                        saved = backend.register_company(
+                            {
+                                "nif": nif,
+                                "name": name,
+                                "sector": sector,
+                                "cae": cae,
+                                "contact_name": cname,
+                                "contact_email": cemail,
+                            },
+                            password=pwd1,
+                        )
+                        st.session_state.active_company_id = saved["id"]
+                        st.session_state.page = "analyze"
+                        st.rerun()
+                    except ValueError as err:
+                        st.error(str(err))
 
     with tab_admin:
         with st.form("admin_login_tab_form"):
@@ -1906,6 +1938,7 @@ def _render_admin_clients_page(t: dict[str, Any]) -> None:
                 new_name = st.text_input(t["lbl_company_name"], value="", key="adm_new_name")
                 new_sec = st.text_input(t["lbl_sector"], value="", key="adm_new_sec")
                 new_cn = st.text_input(t["lbl_contact_name"], value="", key="adm_new_cn")
+                new_pwd = st.text_input(t["lbl_password"], type="password", key="adm_new_pwd")
             with c2:
                 new_nif = st.text_input(t["lbl_nif"], value="", max_chars=9, key="adm_new_nif")
                 new_cae = st.text_input(t["lbl_cae"], value="", max_chars=5, key="adm_new_cae")
@@ -1913,16 +1946,21 @@ def _render_admin_clients_page(t: dict[str, Any]) -> None:
             if st.form_submit_button(t["btn_create_client"], type="primary"):
                 if not new_name.strip() or not new_nif.strip():
                     st.error(t["err_required"])
+                elif len(new_pwd.strip()) < 6:
+                    st.error(t["err_pwd_short"])
                 else:
                     try:
-                        backend.upsert_company({
-                            "nif": new_nif,
-                            "name": new_name,
-                            "sector": new_sec,
-                            "cae": new_cae,
-                            "contact_name": new_cn,
-                            "contact_email": new_ce,
-                        })
+                        backend.register_company(
+                            {
+                                "nif": new_nif,
+                                "name": new_name,
+                                "sector": new_sec,
+                                "cae": new_cae,
+                                "contact_name": new_cn,
+                                "contact_email": new_ce,
+                            },
+                            password=new_pwd,
+                        )
                         st.success(t["msg_client_created"])
                         st.rerun()
                     except ValueError as err:
@@ -1941,20 +1979,25 @@ def _render_admin_clients_page(t: dict[str, Any]) -> None:
                     ed_name = st.text_input(t["lbl_company_name"], value=comp_ed["name"], key=f"adm_ed_name_{edit_id}")
                     ed_sec = st.text_input(t["lbl_sector"], value=comp_ed["sector"], key=f"adm_ed_sec_{edit_id}")
                     ed_cn = st.text_input(t["lbl_contact_name"], value=comp_ed["contact_name"], key=f"adm_ed_cn_{edit_id}")
+                    ed_pwd = st.text_input(t["lbl_password_optional"], type="password", key=f"adm_ed_pwd_{edit_id}")
                 with e2:
                     ed_nif = st.text_input(t["lbl_nif"], value=comp_ed["nif"], max_chars=9, key=f"adm_ed_nif_{edit_id}")
                     ed_cae = st.text_input(t["lbl_cae"], value=comp_ed["cae"], max_chars=5, key=f"adm_ed_cae_{edit_id}")
                     ed_ce = st.text_input(t["lbl_contact_email"], value=comp_ed["contact_email"], key=f"adm_ed_ce_{edit_id}")
                 if st.form_submit_button(t["btn_save_changes"], type="primary"):
                     try:
-                        backend.update_company_by_id(edit_id, {
-                            "nif": ed_nif,
-                            "name": ed_name,
-                            "sector": ed_sec,
-                            "cae": ed_cae,
-                            "contact_name": ed_cn,
-                            "contact_email": ed_ce,
-                        })
+                        backend.update_company_by_id(
+                            edit_id,
+                            {
+                                "nif": ed_nif,
+                                "name": ed_name,
+                                "sector": ed_sec,
+                                "cae": ed_cae,
+                                "contact_name": ed_cn,
+                                "contact_email": ed_ce,
+                            },
+                            new_password=ed_pwd,
+                        )
                         st.session_state.admin_edit_company_id = None
                         st.success(t["msg_profile_updated"])
                         st.rerun()

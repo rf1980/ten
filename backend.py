@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import io
 import json
 import math
@@ -139,6 +141,39 @@ def _get_conn(db_path: Path | None = None) -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
+def hash_password(password: str) -> str:
+    """Gera hash PBKDF2-SHA256 com salt aleatório para armazenamento seguro de palavras-passe."""
+    pwd = password.strip()
+    if len(pwd) < 6:
+        raise ValueError("A palavra-passe deve ter pelo menos 6 caracteres.")
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", pwd.encode("utf-8"), bytes.fromhex(salt), 120_000).hex()
+    return f"pbkdf2_sha256${salt}${dk}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    """Verifica uma palavra-passe em tempo constante contra o hash guardado."""
+    if not stored_hash or not password:
+        return False
+    parts = stored_hash.split("$")
+    if len(parts) != 3 or parts[0] != "pbkdf2_sha256":
+        return False
+    _, salt_hex, expected_hex = parts
+    try:
+        dk = hashlib.pbkdf2_hmac("sha256", password.strip().encode("utf-8"), bytes.fromhex(salt_hex), 120_000).hex()
+    except ValueError:
+        return False
+    return hmac.compare_digest(dk, expected_hex)
+
+
+def _sanitize_company(row: sqlite3.Row | None) -> dict[str, Any] | None:
+    if row is None:
+        return None
+    d = dict(row)
+    d.pop("password_hash", None)
+    return d
+
+
 def init_db(db_path: Path | None = None) -> None:
     """Cria as tabelas SQL necessárias se ainda não existirem."""
     with _get_conn(db_path) as conn:
@@ -152,11 +187,16 @@ def init_db(db_path: Path | None = None) -> None:
                 cae TEXT NOT NULL DEFAULT '',
                 contact_name TEXT NOT NULL DEFAULT '',
                 contact_email TEXT NOT NULL DEFAULT '',
+                password_hash TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             )
             """
         )
+        # Migração segura para bases de dados anteriores sem coluna password_hash
+        cols = {str(r["name"]) for r in conn.execute("PRAGMA table_info(companies)").fetchall()}
+        if "password_hash" not in cols:
+            conn.execute("ALTER TABLE companies ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS analyses (
@@ -231,10 +271,75 @@ def upsert_company(data: dict[str, Any], db_path: Path | None = None) -> dict[st
     return comp
 
 
+def register_company(data: dict[str, Any], password: str, db_path: Path | None = None) -> dict[str, Any]:
+    """Regista uma nova empresa cliente com palavra-passe encriptada (PBKDF2-SHA256)."""
+    nif = str(data.get("nif", "")).strip()
+    name = str(data.get("name", "")).strip()
+    if not nif or not name:
+        raise ValueError("NIF e Nome da empresa sao obrigatorios.")
+    pwd_hash = hash_password(password)
+    now = _now_iso()
+    payload = {
+        "nif": nif,
+        "name": name,
+        "sector": str(data.get("sector", "")).strip(),
+        "cae": str(data.get("cae", "")).strip(),
+        "contact_name": str(data.get("contact_name", "")).strip(),
+        "contact_email": str(data.get("contact_email", "")).strip(),
+        "password_hash": pwd_hash,
+        "created_at": now,
+        "updated_at": now,
+    }
+    with _get_conn(db_path) as conn:
+        if conn.execute("SELECT 1 FROM companies WHERE nif = ?", (nif,)).fetchone():
+            raise ValueError("Ja existe uma conta registada com esse NIF.")
+        if payload["contact_email"] and conn.execute(
+            "SELECT 1 FROM companies WHERE lower(contact_email) = lower(?)", (payload["contact_email"],)
+        ).fetchone():
+            raise ValueError("Ja existe uma conta registada com esse email.")
+        cols = ", ".join(payload.keys())
+        placeholders = ", ".join(f":{k}" for k in payload.keys())
+        cur = conn.execute(f"INSERT INTO companies ({cols}) VALUES ({placeholders})", payload)
+        company_id = int(cur.lastrowid)
+        conn.commit()
+    comp = get_company_by_id(company_id, db_path)
+    if comp is None:
+        raise RuntimeError("Erro ao recuperar empresa registada.")
+    return comp
+
+
+def authenticate_company(identifier: str, password: str, db_path: Path | None = None) -> dict[str, Any] | None:
+    """Autentica uma empresa cliente por NIF ou Email de contacto + palavra-passe."""
+    ident = identifier.strip()
+    if not ident or not password:
+        return None
+    with _get_conn(db_path) as conn:
+        row = conn.execute(
+            "SELECT * FROM companies WHERE nif = ? OR (contact_email != '' AND lower(contact_email) = lower(?))",
+            (ident, ident),
+        ).fetchone()
+    if row is None:
+        return None
+    if not verify_password(password, str(row["password_hash"] or "")):
+        return None
+    return _sanitize_company(row)
+
+
+def update_company_password(company_id: int, new_password: str, db_path: Path | None = None) -> None:
+    """Atualiza a palavra-passe de uma empresa existente."""
+    pwd_hash = hash_password(new_password)
+    with _get_conn(db_path) as conn:
+        conn.execute(
+            "UPDATE companies SET password_hash = ?, updated_at = ? WHERE id = ?",
+            (pwd_hash, _now_iso(), int(company_id)),
+        )
+        conn.commit()
+
+
 def get_company_by_id(company_id: int, db_path: Path | None = None) -> dict[str, Any] | None:
     with _get_conn(db_path) as conn:
         row = conn.execute("SELECT * FROM companies WHERE id = ?", (company_id,)).fetchone()
-        return dict(row) if row else None
+        return _sanitize_company(row)
 
 
 def get_company_by_nif(nif: str, db_path: Path | None = None) -> dict[str, Any] | None:
@@ -243,23 +348,28 @@ def get_company_by_nif(nif: str, db_path: Path | None = None) -> dict[str, Any] 
         return None
     with _get_conn(db_path) as conn:
         row = conn.execute("SELECT * FROM companies WHERE nif = ?", (cleaned,)).fetchone()
-        return dict(row) if row else None
+        return _sanitize_company(row)
 
 
 def list_companies(db_path: Path | None = None) -> list[dict[str, Any]]:
     with _get_conn(db_path) as conn:
         rows = conn.execute("SELECT * FROM companies ORDER BY updated_at DESC, id DESC").fetchall()
-        return [dict(r) for r in rows]
+        return [_sanitize_company(r) for r in rows if r is not None]
 
 
-def update_company_by_id(company_id: int, data: dict[str, Any], db_path: Path | None = None) -> dict[str, Any]:
+def update_company_by_id(
+    company_id: int,
+    data: dict[str, Any],
+    new_password: str = "",
+    db_path: Path | None = None,
+) -> dict[str, Any]:
     """Atualiza uma empresa existente pelo ID (usado no CRUD do Modo Administrador)."""
     nif = str(data.get("nif", "")).strip()
     name = str(data.get("name", "")).strip()
     if not nif or not name:
         raise ValueError("NIF e Nome da empresa sao obrigatorios.")
     now = _now_iso()
-    payload = {
+    payload: dict[str, Any] = {
         "id": int(company_id),
         "nif": nif,
         "name": name,
@@ -269,6 +379,10 @@ def update_company_by_id(company_id: int, data: dict[str, Any], db_path: Path | 
         "contact_email": str(data.get("contact_email", "")).strip(),
         "updated_at": now,
     }
+    set_pwd_sql = ""
+    if new_password.strip():
+        payload["password_hash"] = hash_password(new_password)
+        set_pwd_sql = ", password_hash = :password_hash"
     with _get_conn(db_path) as conn:
         conflict = conn.execute(
             "SELECT id FROM companies WHERE nif = ? AND id != ?", (nif, int(company_id))
@@ -276,10 +390,10 @@ def update_company_by_id(company_id: int, data: dict[str, Any], db_path: Path | 
         if conflict:
             raise ValueError("Ja existe outra empresa registada com esse NIF.")
         conn.execute(
-            """
+            f"""
             UPDATE companies
             SET nif = :nif, name = :name, sector = :sector, cae = :cae,
-                contact_name = :contact_name, contact_email = :contact_email, updated_at = :updated_at
+                contact_name = :contact_name, contact_email = :contact_email, updated_at = :updated_at{set_pwd_sql}
             WHERE id = :id
             """,
             payload,
