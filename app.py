@@ -697,6 +697,12 @@ def _inject_styles(theme: str) -> None:
 .stApp [data-testid="stFileUploaderDropzone"] { background-color: var(--surface-alt) !important; border: 1px dashed var(--border) !important; color: var(--ink) !important; }
 .stApp [data-testid="stFileUploaderDropzone"] small, .stApp [data-testid="stFileUploaderDropzone"] span { color: var(--muted) !important; }
 .stApp [data-testid="stFileUploaderDropzone"] button { background-color: var(--surface) !important; color: var(--ink) !important; border: 1px solid var(--border) !important; }
+.stApp [data-testid="stFileUploaderFile"], .stApp [data-testid="stFileUploaderFile"] > div {
+  background-color: var(--surface) !important; border-color: var(--border) !important; color: var(--ink) !important;
+}
+.stApp [data-testid="stFileUploaderFile"] small { color: var(--muted) !important; }
+.stApp [data-testid="stFileUploaderFile"] svg, .stApp [data-baseweb="input"] button svg { fill: var(--ink) !important; color: var(--ink) !important; }
+.stApp [data-testid="stSpinner"] p, .stApp [data-testid="stSpinner"] div { color: var(--ink) !important; }
 .stApp [data-testid="stExpander"] { background: var(--surface-alt) !important; border: 1px solid var(--border) !important; border-radius: 10px !important; }
 .stApp [data-testid="stExpander"] summary, .stApp [data-testid="stExpander"] summary p, .stApp [data-testid="stExpander"] svg { color: var(--ink) !important; fill: var(--ink) !important; }
 .stApp [data-testid="stTabs"] button, .stApp [data-testid="stTabs"] button p { color: var(--muted) !important; font-weight: 600 !important; }
@@ -704,11 +710,19 @@ def _inject_styles(theme: str) -> None:
 .stApp [data-baseweb="tab-highlight"] { background-color: var(--primary-light) !important; }
 .stApp [data-baseweb="tab-border"] { background-color: var(--border) !important; }
 .stApp [data-testid="stCheckbox"] label, .stApp [data-testid="stCheckbox"] p { color: var(--text) !important; }
-.stApp pre, .stApp code, .stApp [data-testid="stCodeBlock"] { background-color: var(--surface-alt) !important; color: var(--ink) !important; border-color: var(--border) !important; }
+.stApp pre, .stApp code, .stApp [data-testid="stCodeBlock"] { background-color: var(--surface-alt) !important; color: var(--ink) !important; border: 1px solid var(--border) !important; border-radius: 5px; }
 .stApp [data-testid="stJson"] { background-color: var(--surface-alt) !important; border: 1px solid var(--border) !important; border-radius: 8px; padding: 8px; }
 [data-testid="stDialog"] [role="dialog"] { background-color: var(--surface) !important; color: var(--ink) !important; border: 1px solid var(--border) !important; }
 [data-testid="stDialog"] [role="dialog"] p, [data-testid="stDialog"] [role="dialog"] h1, [data-testid="stDialog"] [role="dialog"] h2,
-[data-testid="stDialog"] [role="dialog"] h3, [data-testid="stDialog"] [role="dialog"] h4 { color: var(--ink) !important; }
+[data-testid="stDialog"] [role="dialog"] h3, [data-testid="stDialog"] [role="dialog"] h4, [data-testid="stDialog"] [role="dialog"] span,
+[data-testid="stDialog"] [role="dialog"] strong, [data-testid="stDialog"] [role="dialog"] dd { color: var(--ink) !important; }
+[data-testid="stDialog"] [role="dialog"] dt, [data-testid="stDialog"] [role="dialog"] [data-testid="stCaptionContainer"] p { color: var(--muted) !important; }
+[data-testid="stDialog"] button[aria-label="Close"] svg { fill: var(--ink) !important; color: var(--ink) !important; }
+[data-testid="stDialog"] [data-testid="stExpander"] { background: var(--surface-alt) !important; border: 1px solid var(--border) !important; border-radius: 10px !important; }
+[data-testid="stDialog"] [data-testid="stExpander"] summary, [data-testid="stDialog"] [data-testid="stExpander"] summary p, [data-testid="stDialog"] [data-testid="stExpander"] svg { color: var(--ink) !important; fill: var(--ink) !important; }
+[data-testid="stDialog"] pre, [data-testid="stDialog"] code, [data-testid="stDialog"] [data-testid="stJson"] { background-color: var(--surface-alt) !important; color: var(--ink) !important; border: 1px solid var(--border) !important; }
+[data-testid="stDialog"] [data-testid="stDownloadButton"] button { background-color: var(--surface-alt) !important; color: var(--ink) !important; border: 1.5px solid var(--border) !important; }
+[data-testid="stDialog"] [data-testid="stDownloadButton"] button p { color: var(--ink) !important; }
 .site-footer { border: 1px solid var(--border) !important; }
 """
     else:
