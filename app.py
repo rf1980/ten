@@ -634,20 +634,20 @@ def _inject_styles(theme: str) -> None:
   --err-fg: #ff8a95;
   --shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
 """
-        dark_overrides = """
-[data-testid="stHeader"] { background: rgba(11, 21, 32, 0.92) !important; }
+        theme_overrides = """
 .stApp p, .stApp li, .stApp label, .stApp [data-testid="stWidgetLabel"] p { color: var(--text) !important; }
 .stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] p { color: var(--muted) !important; }
 .stApp [data-baseweb="input"], .stApp [data-baseweb="base-input"], .stApp [data-baseweb="textarea"], .stApp [data-baseweb="select"] > div {
   background-color: var(--surface-alt) !important; border-color: var(--border) !important; color: var(--ink) !important;
 }
-.stApp input, .stApp textarea, .stApp [data-baseweb="select"] span { color: var(--ink) !important; }
+.stApp input, .stApp textarea, .stApp [data-baseweb="select"] span, .stApp [data-baseweb="select"] div { color: var(--ink) !important; }
+.stApp [data-baseweb="select"] svg { fill: var(--ink) !important; }
 [data-baseweb="popover"], [role="listbox"], [role="option"] { background-color: var(--surface) !important; color: var(--ink) !important; }
 .stApp [data-testid="stFileUploaderDropzone"] { background-color: var(--surface-alt) !important; border-color: var(--border) !important; color: var(--ink) !important; }
 .stApp [data-testid="stExpander"] { background: var(--surface-alt) !important; border-color: var(--border) !important; }
 .stApp [data-testid="stExpander"] summary, .stApp [data-testid="stExpander"] summary p { color: var(--ink) !important; }
-.stApp [data-testid="stTabs"] button { color: var(--muted) !important; }
-.stApp [data-testid="stTabs"] button[aria-selected="true"] { color: var(--primary-light) !important; }
+.stApp [data-testid="stTabs"] button, .stApp [data-testid="stTabs"] button p { color: var(--muted) !important; font-weight: 600 !important; }
+.stApp [data-testid="stTabs"] button[aria-selected="true"], .stApp [data-testid="stTabs"] button[aria-selected="true"] p { color: var(--primary-light) !important; }
 """
     else:
         palette_vars = """
@@ -659,11 +659,11 @@ def _inject_styles(theme: str) -> None:
   --navy: #002d46;
   --ink: #0d141c;
   --text: #212529;
-  --muted: #6c757d;
-  --border: #dee2e6;
+  --muted: #55606b;
+  --border: #d0d7de;
   --bg: #f8f9fa;
   --surface: #ffffff;
-  --surface-alt: #f8f9fa;
+  --surface-alt: #f4f7fa;
   --ok-bg: #e6f6ee;
   --ok-fg: #146c43;
   --warn-bg: #fff5d6;
@@ -672,7 +672,22 @@ def _inject_styles(theme: str) -> None:
   --err-fg: #dc3545;
   --shadow: 0 6px 24px rgba(0, 45, 70, 0.08);
 """
-        dark_overrides = ""
+        theme_overrides = """
+.stApp p, .stApp li, .stApp label, .stApp [data-testid="stWidgetLabel"] p { color: var(--ink) !important; }
+.stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] p { color: var(--muted) !important; }
+.stApp [data-baseweb="input"], .stApp [data-baseweb="base-input"], .stApp [data-baseweb="textarea"], .stApp [data-baseweb="select"] > div {
+  background-color: var(--surface) !important; border: 1px solid var(--border) !important; color: var(--ink) !important;
+}
+.stApp input, .stApp textarea, .stApp [data-baseweb="select"] span, .stApp [data-baseweb="select"] div { color: var(--ink) !important; }
+.stApp [data-baseweb="select"] svg { fill: var(--ink) !important; }
+[data-baseweb="popover"], [role="listbox"], [role="option"] { background-color: var(--surface) !important; color: var(--ink) !important; }
+.stApp [data-testid="stFileUploaderDropzone"] { background-color: var(--surface-alt) !important; border: 1px dashed var(--border) !important; color: var(--ink) !important; }
+.stApp [data-testid="stExpander"] { background: var(--surface) !important; border-color: var(--border) !important; }
+.stApp [data-testid="stExpander"] summary, .stApp [data-testid="stExpander"] summary p { color: var(--ink) !important; }
+.stApp [data-testid="stTabs"] button, .stApp [data-testid="stTabs"] button p { color: #3d4852 !important; font-weight: 600 !important; }
+.stApp [data-testid="stTabs"] button[aria-selected="true"], .stApp [data-testid="stTabs"] button[aria-selected="true"] p { color: var(--primary-dark) !important; }
+.stApp [data-baseweb="tab-highlight"] { background-color: var(--primary) !important; }
+"""
 
     st.markdown(
         f"""
@@ -689,7 +704,7 @@ def _inject_styles(theme: str) -> None:
 header[data-testid="stHeader"], [data-testid="stDecoration"] {{ display: none !important; height: 0 !important; }}
 .block-container {{ max-width: 1180px; padding-top: 1.15rem; padding-bottom: 2.5rem; }}
 h1, h2, h3, h4 {{ font-family: 'Space Grotesk', 'Inter', sans-serif !important; color: var(--ink); }}
-{dark_overrides}
+{theme_overrides}
 .brand {{ display: inline-flex; align-items: center; gap: 12px; }}
 .brand-logo {{ height: 40px; width: auto; }}
 .brand-text {{ font-family: 'Space Grotesk', 'Inter', sans-serif; font-weight: 700; font-size: 1.58rem; color: var(--brand-blue); letter-spacing: 0.04em; line-height: 1; }}
@@ -973,7 +988,7 @@ def _render_client_page(t: dict[str, Any], active_company: dict[str, Any] | None
                         format_func=lambda i: f"{companies[i]['name']} (NIF {companies[i]['nif']})",
                         key="login_select_company",
                     )
-                    _, bcol = st.columns([1.1, 1.2])
+                    _, bcol = st.columns([0.55, 1.45])
                     with bcol:
                         if st.button(t["btn_login_select"], key="btn_login_select", type="primary", width="stretch"):
                             st.session_state.active_company_id = companies[idx]["id"]
@@ -981,7 +996,7 @@ def _render_client_page(t: dict[str, Any], active_company: dict[str, Any] | None
         with c_right:
             with st.container(border=True):
                 nif_in = st.text_input(t["login_nif_lbl"], value="", max_chars=9, key="login_nif_input")
-                _, bcol2 = st.columns([1.1, 1.2])
+                _, bcol2 = st.columns([0.7, 1.3])
                 with bcol2:
                     if st.button(t["btn_login_nif"], key="btn_login_nif", type="primary", width="stretch"):
                         found = backend.get_company_by_nif(nif_in)
