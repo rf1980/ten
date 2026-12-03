@@ -635,6 +635,24 @@ def _inject_styles(theme: str) -> None:
   --shadow: 0 8px 26px rgba(0, 0, 0, 0.42);
 """
         theme_overrides = """
+/* Garante que TODAS as bordas nativas do Streamlit (st.container(border=True), forms, expanders, tabs, alerts) ficam visíveis no modo escuro */
+.stApp [data-testid="stVerticalBlockBorderWrapper"],
+.stApp [data-testid="stVerticalBlockBorderWrapper"] > div,
+.stApp [data-testid="stForm"],
+.stApp [data-testid="stExpander"] > details {
+  background-color: var(--surface) !important;
+  border-color: var(--border) !important;
+}
+.stApp [data-testid="stVerticalBlock"],
+.stApp [data-testid="stHorizontalBlock"],
+.stApp [data-testid="stLayoutWrapper"],
+.stApp [data-testid="stElementContainer"],
+.stApp [data-testid="stAlert"],
+.stApp hr {
+  border-color: var(--border) !important;
+}
+.stApp [data-testid="stAlert"] { background-color: var(--surface) !important; border: 1px solid var(--border) !important; color: var(--ink) !important; }
+.stApp [data-testid="stAlert"] p, .stApp [data-testid="stAlert"] div { color: var(--ink) !important; }
 .stApp p, .stApp li, .stApp label, .stApp [data-testid="stWidgetLabel"] p { color: var(--text) !important; }
 .stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] p { color: var(--muted) !important; }
 .stApp [data-baseweb="input"], .stApp [data-baseweb="input"] > div, .stApp [data-baseweb="base-input"], .stApp [data-baseweb="base-input"] > div,
@@ -643,6 +661,9 @@ def _inject_styles(theme: str) -> None:
 }
 .stApp input, .stApp textarea {
   background-color: var(--surface-alt) !important; color: var(--ink) !important; -webkit-text-fill-color: var(--ink) !important; caret-color: var(--ink) !important;
+}
+.stApp input:disabled, .stApp textarea:disabled {
+  background-color: var(--surface) !important; color: var(--muted) !important; -webkit-text-fill-color: var(--muted) !important; opacity: 1 !important;
 }
 .stApp input::placeholder, .stApp textarea::placeholder { color: var(--muted) !important; -webkit-text-fill-color: var(--muted) !important; }
 .stApp [data-baseweb="select"] span, .stApp [data-baseweb="select"] div { color: var(--ink) !important; }
@@ -653,13 +674,20 @@ def _inject_styles(theme: str) -> None:
 [role="option"]:hover { background-color: var(--surface-alt) !important; }
 .stApp [data-testid="stFileUploaderDropzone"] { background-color: var(--surface-alt) !important; border: 1px dashed var(--border) !important; color: var(--ink) !important; }
 .stApp [data-testid="stFileUploaderDropzone"] small, .stApp [data-testid="stFileUploaderDropzone"] span { color: var(--muted) !important; }
-.stApp [data-testid="stExpander"] { background: var(--surface-alt) !important; border-color: var(--border) !important; }
-.stApp [data-testid="stExpander"] summary, .stApp [data-testid="stExpander"] summary p { color: var(--ink) !important; }
+.stApp [data-testid="stFileUploaderDropzone"] button { background-color: var(--surface) !important; color: var(--ink) !important; border: 1px solid var(--border) !important; }
+.stApp [data-testid="stExpander"] { background: var(--surface-alt) !important; border: 1px solid var(--border) !important; border-radius: 10px !important; }
+.stApp [data-testid="stExpander"] summary, .stApp [data-testid="stExpander"] summary p, .stApp [data-testid="stExpander"] svg { color: var(--ink) !important; fill: var(--ink) !important; }
 .stApp [data-testid="stTabs"] button, .stApp [data-testid="stTabs"] button p { color: var(--muted) !important; font-weight: 600 !important; }
 .stApp [data-testid="stTabs"] button[aria-selected="true"], .stApp [data-testid="stTabs"] button[aria-selected="true"] p { color: var(--primary-light) !important; }
 .stApp [data-baseweb="tab-highlight"] { background-color: var(--primary-light) !important; }
 .stApp [data-baseweb="tab-border"] { background-color: var(--border) !important; }
+.stApp [data-testid="stCheckbox"] label, .stApp [data-testid="stCheckbox"] p { color: var(--text) !important; }
+.stApp pre, .stApp code, .stApp [data-testid="stCodeBlock"] { background-color: var(--surface-alt) !important; color: var(--ink) !important; border-color: var(--border) !important; }
+.stApp [data-testid="stJson"] { background-color: var(--surface-alt) !important; border: 1px solid var(--border) !important; border-radius: 8px; padding: 8px; }
 [data-testid="stDialog"] [role="dialog"] { background-color: var(--surface) !important; color: var(--ink) !important; border: 1px solid var(--border) !important; }
+[data-testid="stDialog"] [role="dialog"] p, [data-testid="stDialog"] [role="dialog"] h1, [data-testid="stDialog"] [role="dialog"] h2,
+[data-testid="stDialog"] [role="dialog"] h3, [data-testid="stDialog"] [role="dialog"] h4 { color: var(--ink) !important; }
+.site-footer { border: 1px solid var(--border) !important; }
 """
     else:
         palette_vars = """
@@ -863,7 +891,7 @@ def _render_session_bar(active_company: dict[str, Any] | None, t: dict[str, Any]
         with c_pill:
             st.markdown(
                 f'<div class="session-bar"><span class="client-status-pill" '
-                f'style="background:#fef6e0; color:#9a6b00; border-color:rgba(230,167,0,0.45);">'
+                f'style="background:var(--warn-bg); color:var(--warn-fg); border-color:rgba(230,167,0,0.45);">'
                 f'{html.escape(t["admin_active_pill"])}</span></div>',
                 unsafe_allow_html=True,
             )
@@ -1463,11 +1491,11 @@ def _render_result_page(
                 if show_tag:
                     is_lnk = bool(item.get("linked_to_call", False))
                     tag_lbl = t["riat_tag_linked"] if is_lnk else t["riat_tag_complementary"]
-                    tag_bg = "#e6f5fb" if is_lnk else "#eef1f4"
-                    tag_fg = "#006894" if is_lnk else "#5c6770"
+                    tag_bg = "var(--primary-soft)" if is_lnk else "var(--surface-alt)"
+                    tag_fg = "var(--primary-dark)" if is_lnk else "var(--muted)"
                     tag_html = (
                         f'<span class="status-pill" style="background:{tag_bg}; color:{tag_fg}; '
-                        f'font-weight:600; margin-right:6px;">{html.escape(tag_lbl)}</span>'
+                        f'border:1px solid var(--border); font-weight:600; margin-right:6px;">{html.escape(tag_lbl)}</span>'
                     )
                 target_col = col_a if (idx % 2 == 0) else col_b
                 with target_col:
