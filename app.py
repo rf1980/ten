@@ -614,40 +614,52 @@ def _inject_styles(theme: str) -> None:
     if is_dark:
         palette_vars = """
   --primary: #008bbe;
-  --primary-dark: #2aa3d6;
-  --primary-light: #5ec4ea;
-  --primary-soft: rgba(0, 139, 190, 0.18);
-  --brand-blue: #2aa3d6;
+  --primary-dark: #3ab4e6;
+  --primary-light: #6fd0f2;
+  --primary-soft: rgba(0, 139, 190, 0.22);
+  --brand-blue: #3ab4e6;
   --navy: #002d46;
-  --ink: #e6eef6;
-  --text: #dce6f0;
-  --muted: #9fb0c2;
-  --border: #243b53;
+  --ink: #f0f6fc;
+  --text: #e2ecf5;
+  --muted: #b0c4d8;
+  --border: #2c4a66;
   --bg: #0b1520;
   --surface: #122232;
-  --surface-alt: #0e1a27;
-  --ok-bg: rgba(25, 135, 84, 0.2);
+  --surface-alt: #162a3e;
+  --ok-bg: rgba(25, 135, 84, 0.24);
   --ok-fg: #6ee7b7;
-  --warn-bg: rgba(230, 167, 0, 0.22);
+  --warn-bg: rgba(230, 167, 0, 0.24);
   --warn-fg: #ffd166;
-  --err-bg: rgba(220, 53, 69, 0.22);
+  --err-bg: rgba(220, 53, 69, 0.24);
   --err-fg: #ff8a95;
-  --shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
+  --shadow: 0 8px 26px rgba(0, 0, 0, 0.42);
 """
         theme_overrides = """
 .stApp p, .stApp li, .stApp label, .stApp [data-testid="stWidgetLabel"] p { color: var(--text) !important; }
 .stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] p { color: var(--muted) !important; }
-.stApp [data-baseweb="input"], .stApp [data-baseweb="base-input"], .stApp [data-baseweb="textarea"], .stApp [data-baseweb="select"] > div {
+.stApp [data-baseweb="input"], .stApp [data-baseweb="input"] > div, .stApp [data-baseweb="base-input"], .stApp [data-baseweb="base-input"] > div,
+.stApp [data-baseweb="textarea"], .stApp [data-baseweb="textarea"] > div, .stApp [data-baseweb="select"] > div, .stApp [data-baseweb="select"] > div > div {
   background-color: var(--surface-alt) !important; border-color: var(--border) !important; color: var(--ink) !important;
 }
-.stApp input, .stApp textarea, .stApp [data-baseweb="select"] span, .stApp [data-baseweb="select"] div { color: var(--ink) !important; }
+.stApp input, .stApp textarea {
+  background-color: var(--surface-alt) !important; color: var(--ink) !important; -webkit-text-fill-color: var(--ink) !important; caret-color: var(--ink) !important;
+}
+.stApp input::placeholder, .stApp textarea::placeholder { color: var(--muted) !important; -webkit-text-fill-color: var(--muted) !important; }
+.stApp [data-baseweb="select"] span, .stApp [data-baseweb="select"] div { color: var(--ink) !important; }
 .stApp [data-baseweb="select"] svg { fill: var(--ink) !important; }
-[data-baseweb="popover"], [role="listbox"], [role="option"] { background-color: var(--surface) !important; color: var(--ink) !important; }
-.stApp [data-testid="stFileUploaderDropzone"] { background-color: var(--surface-alt) !important; border-color: var(--border) !important; color: var(--ink) !important; }
+[data-baseweb="popover"], [data-baseweb="popover"] > div, [role="listbox"], [role="option"] {
+  background-color: var(--surface) !important; color: var(--ink) !important; border-color: var(--border) !important;
+}
+[role="option"]:hover { background-color: var(--surface-alt) !important; }
+.stApp [data-testid="stFileUploaderDropzone"] { background-color: var(--surface-alt) !important; border: 1px dashed var(--border) !important; color: var(--ink) !important; }
+.stApp [data-testid="stFileUploaderDropzone"] small, .stApp [data-testid="stFileUploaderDropzone"] span { color: var(--muted) !important; }
 .stApp [data-testid="stExpander"] { background: var(--surface-alt) !important; border-color: var(--border) !important; }
 .stApp [data-testid="stExpander"] summary, .stApp [data-testid="stExpander"] summary p { color: var(--ink) !important; }
 .stApp [data-testid="stTabs"] button, .stApp [data-testid="stTabs"] button p { color: var(--muted) !important; font-weight: 600 !important; }
 .stApp [data-testid="stTabs"] button[aria-selected="true"], .stApp [data-testid="stTabs"] button[aria-selected="true"] p { color: var(--primary-light) !important; }
+.stApp [data-baseweb="tab-highlight"] { background-color: var(--primary-light) !important; }
+.stApp [data-baseweb="tab-border"] { background-color: var(--border) !important; }
+[data-testid="stDialog"] [role="dialog"] { background-color: var(--surface) !important; color: var(--ink) !important; border: 1px solid var(--border) !important; }
 """
     else:
         palette_vars = """
@@ -780,8 +792,10 @@ h1, h2, h3, h4 {{ font-family: 'Space Grotesk', 'Inter', sans-serif !important; 
 .site-footer p {{ margin: 0; color: rgba(255,255,255,0.7) !important; }}
 [data-testid="stFormSubmitButton"], [data-testid="stFormSubmitButton"] > div {{ display: flex !important; justify-content: flex-end !important; width: 100% !important; }}
 button[kind="primary"], [data-testid="stFormSubmitButton"] button {{ background: var(--primary) !important; border: 2px solid var(--primary) !important; color: #fff !important; font-family: 'Inter', sans-serif !important; font-weight: 600 !important; border-radius: 10px !important; }}
+button[kind="primary"] p, button[kind="primary"] span, [data-testid="stFormSubmitButton"] button p {{ color: #fff !important; }}
 button[kind="primary"]:hover, [data-testid="stFormSubmitButton"] button:hover {{ background: #006894 !important; border-color: #006894 !important; }}
 button[kind="secondary"], [data-testid="stDownloadButton"] button {{ border-radius: 10px !important; border: 1.5px solid var(--border) !important; font-weight: 600 !important; color: var(--ink) !important; background: var(--surface) !important; }}
+button[kind="secondary"] p, [data-testid="stDownloadButton"] button p {{ color: var(--ink) !important; }}
 button[kind="secondary"]:hover, [data-testid="stDownloadButton"] button:hover {{ border-color: var(--primary) !important; background: var(--primary-soft) !important; color: var(--primary-dark) !important; }}
 @media (max-width: 820px) {{ .hero-inner {{ grid-template-columns: 1fr; }} .hero-visual img {{ height: 110px; }} }}
 </style>
