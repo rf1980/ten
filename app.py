@@ -322,8 +322,15 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "cta_dialog_notes_lbl": "Notas ou prazo de submissão (opcional)",
         "cta_dialog_notes_ph": "Ex.: Prazo do concurso dia 30, foco nas dimensões D09-D16...",
         "cta_btn_confirm": "Enviar Pedido de Consultoria",
-        "cta_btn_mailto": "Enviar Email Direto (contacto@riatotai.com)",
-        "cta_confirmed_msg": "Pedido de consultoria registado para o relatório {code}! A equipa RIATOTAI entrará em contacto em breve através de {email} ou pelo telefone {phone}.",
+        "cta_confirmed_msg": "Pedido de consultoria registado para o relatório {code}! A equipa RIATOTAI recebeu o pedido e entrará em contacto em breve através de {email} ou pelo telefone {phone}.",
+        "cta_confirmed_email_sent": "Notificação por email enviada automaticamente para a equipa de consultoria.",
+        "admin_kpi_consulting": "Pedidos Consultoria",
+        "admin_cons_title": "Pedidos de Consultoria Recebidos (Clientes)",
+        "admin_cons_empty": "Ainda não existem pedidos de consultoria submetidos por clientes.",
+        "admin_cons_pending": "PENDENTE",
+        "admin_cons_done": "CONCLUÍDO",
+        "btn_mark_done": "Concluir",
+        "btn_reopen": "Reabrir",
         # Modo Administrador
         "nav_admin": "Admin",
         "admin_eyebrow": "Modo Administrador — Auditoria IA",
@@ -665,8 +672,15 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "cta_dialog_notes_lbl": "Notes or submission deadline (optional)",
         "cta_dialog_notes_ph": "E.g.: Call deadline on the 30th, focus on D09-D16...",
         "cta_btn_confirm": "Submit Consulting Request",
-        "cta_btn_mailto": "Send Direct Email (contacto@riatotai.com)",
-        "cta_confirmed_msg": "Consulting request registered for report {code}! The RIATOTAI team will reach out shortly via {email} or phone {phone}.",
+        "cta_confirmed_msg": "Consulting request registered for report {code}! The RIATOTAI team has received your request and will reach out shortly via {email} or phone {phone}.",
+        "cta_confirmed_email_sent": "Email notification automatically sent to the consulting team.",
+        "admin_kpi_consulting": "Consulting Requests",
+        "admin_cons_title": "Incoming Consulting Requests (Clients)",
+        "admin_cons_empty": "No consulting requests have been submitted by clients yet.",
+        "admin_cons_pending": "PENDING",
+        "admin_cons_done": "COMPLETED",
+        "btn_mark_done": "Complete",
+        "btn_reopen": "Reopen",
         # Admin Mode
         "nav_admin": "Admin",
         "admin_eyebrow": "Admin Mode — AI Audit",
@@ -1624,27 +1638,16 @@ def _show_consulting_request_dialog(analysis: dict[str, Any], lang: str, t: dict
         height=90,
         key=f"cta_notes_{analysis['code']}",
     )
-    c_act1, c_act2 = st.columns(2, gap="small")
-    with c_act1:
-        if st.button(t["cta_btn_confirm"], key=f"cta_submit_{analysis['code']}", type="primary", width="stretch"):
-            st.success(
-                t["cta_confirmed_msg"].format(
-                    code=analysis["code"],
-                    email=backend.COMPANY_EMAIL,
-                    phone=backend.COMPANY_PHONE,
-                )
-            )
-    with c_act2:
-        subj = f"Pedido de Consultoria RIATOTAI - Relatorio {analysis['code']} ({analysis['company_name']})"
-        body = (
-            f"Ola equipa RIATOTAI,%0D%0A%0D%0A"
-            f"Gostaria de contratar o Servico de Consultoria Premium para o relatorio {analysis['code']} "
-            f"({analysis['title']}).%0D%0A"
-            f"Empresa: {analysis['company_name']} (NIF {analysis['company_nif']})%0D%0A"
-            f"{('Notas: ' + notes) if notes.strip() else ''}"
+    if st.button(t["cta_btn_confirm"], key=f"cta_submit_{analysis['code']}", type="primary", width="stretch"):
+        _, email_sent, _ = backend.create_consulting_request(analysis, notes=notes)
+        msg = t["cta_confirmed_msg"].format(
+            code=analysis["code"],
+            email=backend.COMPANY_EMAIL,
+            phone=backend.COMPANY_PHONE,
         )
-        mailto_url = f"mailto:{backend.COMPANY_EMAIL_RECIPIENT}?subject={subj.replace(' ', '%20')}&body={body.replace(' ', '%20')}"
-        st.link_button(t["cta_btn_mailto"], url=mailto_url, width="stretch")
+        if email_sent:
+            msg = f"{msg} {t['cta_confirmed_email_sent']}"
+        st.success(msg)
 
 
 def _render_result_page(
@@ -2362,6 +2365,8 @@ def _render_admin_page(lang: str, t: dict[str, Any]) -> None:
 
     companies = backend.list_companies()
     all_records = backend.list_analyses(company_id=None)
+    cons_requests = backend.list_consulting_requests()
+    pending_cons = sum(1 for r in cons_requests if r.get("status") != "completed")
 
     # KPIs globais
     avg_global = (
@@ -2370,21 +2375,68 @@ def _render_admin_page(lang: str, t: dict[str, Any]) -> None:
         else 0.0
     )
     gemini_cnt = sum(1 for r in all_records if r.get("ai_mode") == "gemini")
-    k1, k2, k3, k4 = st.columns(4, gap="medium")
+    k1, k2, k3, k4, k5 = st.columns(5, gap="medium")
     for col, lbl, val in (
         (k1, t["admin_kpi_companies"], str(len(companies))),
         (k2, t["admin_kpi_analyses"], str(len(all_records))),
         (k3, t["admin_kpi_avg"], f"{avg_global:.1f}%"),
         (k4, t["admin_kpi_gemini"], f"{gemini_cnt} / {len(all_records)}"),
+        (k5, t["admin_kpi_consulting"], f"{pending_cons} / {len(cons_requests)}"),
     ):
         with col:
             st.markdown(
-                f'<div class="card-box" style="padding:16px 18px; text-align:center;">'
+                f'<div class="card-box" style="padding:16px 14px; text-align:center;">'
                 f'<div class="small muted" style="font-weight:600;">{html.escape(lbl)}</div>'
-                f'<div style="font-family:Space Grotesk,sans-serif; font-size:1.55rem; font-weight:700; color:var(--primary-dark); margin-top:4px;">{html.escape(val)}</div>'
+                f'<div style="font-family:Space Grotesk,sans-serif; font-size:1.5rem; font-weight:700; color:var(--primary-dark); margin-top:4px;">{html.escape(val)}</div>'
                 f'</div>',
                 unsafe_allow_html=True,
             )
+
+    st.write("")
+    with st.container(border=True):
+        st.markdown(f"### {t['admin_cons_title']}")
+        if not cons_requests:
+            st.caption(t["admin_cons_empty"])
+        else:
+            for rq in cons_requests:
+                is_done = rq.get("status") == "completed"
+                st_cls = "st-ok" if is_done else "st-warn"
+                st_lbl = t["admin_cons_done"] if is_done else t["admin_cons_pending"]
+                email_tag = " | Email enviado" if rq.get("email_sent") else ""
+                r1, r2, r3, r4 = st.columns([3.0, 0.85, 0.8, 0.65], vertical_alignment="center")
+                with r1:
+                    notes_html = (
+                        f"<br><span class='small'><strong>Notas:</strong> {html.escape(str(rq['notes']))}</span>"
+                        if rq.get("notes")
+                        else ""
+                    )
+                    st.markdown(
+                        f'<span class="status-pill {st_cls}" style="margin-right:6px;">{st_lbl}</span>'
+                        f'<strong>{html.escape(rq["analysis_code"])}</strong> — {html.escape(rq["company_name"])} '
+                        f'(NIF {html.escape(rq["company_nif"])}) | <em>{html.escape(rq["analysis_title"])}</em>'
+                        f'<br><span class="small muted">{html.escape(rq["contact_name"] or "N/D")} '
+                        f'({html.escape(rq["contact_email"] or "N/D")}) | {html.escape(str(rq["created_at"])[:16].replace("T", " "))}{email_tag}</span>'
+                        f'{notes_html}',
+                        unsafe_allow_html=True,
+                    )
+                with r2:
+                    if st.button(
+                        t["btn_admin_premium"],
+                        key=f"cons_prem_{rq['id']}",
+                        type="primary",
+                        width="stretch",
+                    ):
+                        _show_admin_premium_dialog(rq["analysis_code"], lang, t)
+                with r3:
+                    btn_st_lbl = t["btn_reopen"] if is_done else t["btn_mark_done"]
+                    next_st = "pending" if is_done else "completed"
+                    if st.button(btn_st_lbl, key=f"cons_st_{rq['id']}", width="stretch"):
+                        backend.update_consulting_request_status(rq["id"], next_st)
+                        st.rerun()
+                with r4:
+                    if st.button(t["btn_delete_report"], key=f"cons_del_{rq['id']}", width="stretch"):
+                        backend.delete_consulting_request(rq["id"])
+                        st.rerun()
 
     st.write("")
     with st.container(border=True):

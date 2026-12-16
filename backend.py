@@ -10,6 +10,7 @@ import json
 import math
 import os
 import secrets
+import smtplib
 import sqlite3
 import textwrap
 import time
@@ -17,6 +18,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from email.message import EmailMessage
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -434,6 +436,32 @@ def get_admin_password() -> str:
     )
 
 
+def get_smtp_config() -> dict[str, Any]:
+    """Lê configuração SMTP (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD) para envio automático de emails."""
+    env_file = _read_env_file()
+
+    def _pick(key: str, default: str = "") -> str:
+        return (
+            os.environ.get(key, "").strip()
+            or env_file.get(key, "").strip()
+            or _read_streamlit_secret(key)
+            or default
+        )
+
+    port_raw = _pick("SMTP_PORT", "465")
+    try:
+        port = int(port_raw)
+    except ValueError:
+        port = 465
+    return {
+        "host": _pick("SMTP_HOST", "smtp.gmail.com"),
+        "port": port,
+        "user": _pick("SMTP_USER", ""),
+        "password": _pick("SMTP_PASSWORD", ""),
+        "recipient": _pick("CONSULTING_NOTIFY_EMAIL", COMPANY_EMAIL_RECIPIENT),
+    }
+
+
 _LAST_GEMINI_MODEL: str = DEFAULT_GEMINI_MODEL
 
 
@@ -562,7 +590,137 @@ def init_db(db_path: Path | None = None) -> None:
             conn.execute("ALTER TABLE analyses ADD COLUMN trl_level INTEGER NOT NULL DEFAULT 5")
         if "premium_report_json" not in a_cols:
             conn.execute("ALTER TABLE analyses ADD COLUMN premium_report_json TEXT NOT NULL DEFAULT ''")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS consulting_requests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                analysis_code TEXT NOT NULL,
+                company_id INTEGER NOT NULL,
+                company_name TEXT NOT NULL DEFAULT '',
+                company_nif TEXT NOT NULL DEFAULT '',
+                contact_name TEXT NOT NULL DEFAULT '',
+                contact_email TEXT NOT NULL DEFAULT '',
+                analysis_title TEXT NOT NULL DEFAULT '',
+                notes TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'pending',
+                email_sent INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE
+            )
+            """
+        )
         conn.commit()
+
+
+def send_consulting_notification_email(req: dict[str, Any], analysis: dict[str, Any]) -> tuple[bool, str | None]:
+    """Envia notificação automática por email (SMTP) para o destinatário RIATOTAI."""
+    cfg = get_smtp_config()
+    if not cfg["user"] or not cfg["password"]:
+        return False, "SMTP_USER / SMTP_PASSWORD nao configurados."
+
+    phase_lbl = "Pos-Candidatura" if analysis.get("submission_phase") == "post" else "Pre-Candidatura"
+    trl_lvl = int(analysis.get("trl_level") or 5)
+    msg = EmailMessage()
+    msg["Subject"] = f"[RIATOTAI Consultoria] Novo pedido - {req['company_name']} ({req['analysis_code']})"
+    msg["From"] = cfg["user"]
+    msg["To"] = cfg["recipient"]
+    if req.get("contact_email"):
+        msg["Reply-To"] = req["contact_email"]
+    body = (
+        "Foi recebido um novo pedido de Consultoria RIATOTAI na plataforma.\n\n"
+        f"Codigo do Relatorio: {req['analysis_code']}\n"
+        f"Projeto / Titulo: {req['analysis_title']}\n"
+        f"Fase / TRL: {phase_lbl} | TRL {trl_lvl}\n"
+        f"Pontuacao Atual: {float(analysis.get('overall_score', 0.0)):.1f}%\n\n"
+        f"Empresa: {req['company_name']} (NIF {req['company_nif']})\n"
+        f"Responsavel: {req['contact_name'] or 'N/D'}\n"
+        f"Email do Cliente: {req['contact_email'] or 'N/D'}\n\n"
+        f"Notas / Prazo indicado pelo cliente:\n{req['notes'] or '(Sem notas adicionais)'}\n\n"
+        "Aceda ao Painel de Administracao do RIATOTAI para gerar e exportar o Dossier Premium deste cliente.\n"
+    )
+    msg.set_content(body)
+    try:
+        if cfg["port"] == 465:
+            with smtplib.SMTP_SSL(cfg["host"], cfg["port"], timeout=15) as server:
+                server.login(cfg["user"], cfg["password"])
+                server.send_message(msg)
+        else:
+            with smtplib.SMTP(cfg["host"], cfg["port"], timeout=15) as server:
+                server.starttls()
+                server.login(cfg["user"], cfg["password"])
+                server.send_message(msg)
+        return True, None
+    except Exception as exc:
+        return False, str(exc)
+
+
+def create_consulting_request(
+    analysis: dict[str, Any],
+    notes: str = "",
+    db_path: Path | None = None,
+) -> tuple[dict[str, Any], bool, str | None]:
+    """Grava o pedido de consultoria na BD SQL e tenta enviar notificação por email."""
+    now = _now_iso()
+    req_data = {
+        "analysis_code": str(analysis["code"]),
+        "company_id": int(analysis["company_id"]),
+        "company_name": str(analysis.get("company_name") or ""),
+        "company_nif": str(analysis.get("company_nif") or ""),
+        "contact_name": str(analysis.get("company_contact_name") or ""),
+        "contact_email": str(analysis.get("company_contact_email") or ""),
+        "analysis_title": str(analysis.get("title") or ""),
+        "notes": notes.strip(),
+        "status": "pending",
+        "created_at": now,
+    }
+    sent, err_msg = send_consulting_notification_email(req_data, analysis)
+    with _get_conn(db_path) as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO consulting_requests
+                (analysis_code, company_id, company_name, company_nif, contact_name, contact_email,
+                 analysis_title, notes, status, email_sent, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                req_data["analysis_code"],
+                req_data["company_id"],
+                req_data["company_name"],
+                req_data["company_nif"],
+                req_data["contact_name"],
+                req_data["contact_email"],
+                req_data["analysis_title"],
+                req_data["notes"],
+                "pending",
+                1 if sent else 0,
+                now,
+            ),
+        )
+        req_id = int(cur.lastrowid)
+        row = conn.execute("SELECT * FROM consulting_requests WHERE id = ?", (req_id,)).fetchone()
+    return dict(row), sent, err_msg
+
+
+def list_consulting_requests(db_path: Path | None = None) -> list[dict[str, Any]]:
+    """Lista todos os pedidos de consultoria registados (mais recentes primeiro)."""
+    with _get_conn(db_path) as conn:
+        rows = conn.execute(
+            "SELECT * FROM consulting_requests ORDER BY created_at DESC, id DESC"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def update_consulting_request_status(req_id: int, status: str, db_path: Path | None = None) -> None:
+    """Atualiza o estado de um pedido de consultoria ('pending' ou 'completed')."""
+    st_val = "completed" if status == "completed" else "pending"
+    with _get_conn(db_path) as conn:
+        conn.execute("UPDATE consulting_requests SET status = ? WHERE id = ?", (st_val, int(req_id)))
+
+
+def delete_consulting_request(req_id: int, db_path: Path | None = None) -> None:
+    """Elimina um pedido de consultoria da base de dados SQL."""
+    with _get_conn(db_path) as conn:
+        conn.execute("DELETE FROM consulting_requests WHERE id = ?", (int(req_id),))
 
 
 def _now_iso() -> str:
