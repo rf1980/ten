@@ -1549,14 +1549,39 @@ def _build_criteria_chart(criteria: list[dict[str, Any]], theme: str) -> go.Figu
         )
         return fig
 
-    fig = go.Figure(go.Bar(x=scores, y=labels, orientation="h", marker_color="#008bbe"))
+    bar_colors = ["#198754" if s >= 75 else ("#e6a700" if s >= 50 else "#dc3545") for s in scores]
+    bench_col = "#5ec4ea" if is_dark else "#002d46"
+    fig = go.Figure(
+        go.Bar(
+            x=scores,
+            y=labels,
+            orientation="h",
+            width=0.42,
+            marker=dict(color=bar_colors, line=dict(width=0)),
+            text=[f" {s:.0f}%" for s in scores],
+            textposition="outside",
+            textfont=dict(color=font_col, size=12, family="Inter, sans-serif"),
+            hovertemplate="%{y}: %{x:.0f}%<extra></extra>",
+        )
+    )
+    fig.add_vline(
+        x=75,
+        line_width=1.6,
+        line_dash="dash",
+        line_color=bench_col,
+        annotation_text="Ref. 75%",
+        annotation_position="top",
+        annotation_font=dict(color=bench_col, size=11),
+    )
     fig.update_layout(
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family="Inter, sans-serif", color=font_col),
-        xaxis=dict(range=[0, 100], gridcolor=grid_col),
-        margin=dict(l=20, r=20, t=20, b=20),
-        height=280,
+        font=dict(family="Inter, sans-serif", color=font_col, size=12),
+        xaxis=dict(range=[0, 112], tickvals=[0, 25, 50, 75, 100], ticksuffix="%", gridcolor=grid_col, zeroline=False),
+        yaxis=dict(autorange="reversed", showgrid=False),
+        margin=dict(l=10, r=24, t=28, b=16),
+        height=175 if len(labels) == 1 else 215,
+        bargap=0.45,
     )
     return fig
 
@@ -1985,10 +2010,11 @@ def _render_result_page(
             with st.container(border=True):
                 st.markdown(f"### {t['crit_heading']}")
                 crit_nonce = int(st.session_state.get("crit_radar_nonce", 0))
+                crit_cfg = radar_cfg if len(criteria) >= 3 else {"displayModeBar": False, "staticPlot": False}
                 st.plotly_chart(
                     _build_criteria_chart(criteria, theme),
                     width="stretch",
-                    config=radar_cfg,
+                    config=crit_cfg,
                     key=f"crit_chart_{analysis['code']}_{crit_nonce}",
                 )
                 if len(criteria) >= 3:
