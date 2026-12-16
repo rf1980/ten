@@ -298,6 +298,32 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
             "explica passo-a-passo como o modelo chegou aos resultados."
         ),
         "footer_text": "Ferramenta IA de análise de candidaturas e editais. Copyright (c) RIATOTAI 2026",
+        "contact_line": "Contactos RIATOTAI: Tel.: 222 333 444 | Email: contacto@riatotai.com",
+        "about_contact_title": "Contactos e Serviço de Consultoria",
+        "about_contact_text": (
+            "Precisa de apoio especializado para elevar a maturidade em Inovação Responsável da sua candidatura "
+            "ou contratar o Dossier Premium de Consultoria RIATOTAI? Fale diretamente com a nossa equipa:"
+        ),
+        "cta_eyebrow": "RIATOTAI CONSULTING — SERVIÇO ESPECIALIZADO",
+        "cta_title": "Quer maximizar a probabilidade de aprovação da sua candidatura?",
+        "cta_desc": (
+            "Contrate o Serviço de Consultoria RIATOTAI e receba o Dossier Premium completo: diagnóstico "
+            "exaustivo por dimensão RIAT, parágrafos prontos a inserir na proposta, estratégia TRL, roteiro "
+            "faseado de execução e acompanhamento técnico dedicado."
+        ),
+        "btn_hire_consulting": "Contratar Consultoria RIATOTAI",
+        "cta_dialog_sub": "O nosso serviço de consultoria transforma esta análise num Dossier Premium pronto para maximizar a aprovação da candidatura.",
+        "cta_dialog_includes": [
+            "Projeção de ganho de pontuação e diagnóstico estratégico ajustado ao TRL",
+            "Blueprint de reescrita dimensão a dimensão com parágrafos prontos a inserir",
+            "Roteiro faseado de execução (Pré-Candidatura ou Resubmissão) e checklist final",
+            "Reunião de acompanhamento com consultor RIATOTAI",
+        ],
+        "cta_dialog_notes_lbl": "Notas ou prazo de submissão (opcional)",
+        "cta_dialog_notes_ph": "Ex.: Prazo do concurso dia 30, foco nas dimensões D09-D16...",
+        "cta_btn_confirm": "Enviar Pedido de Consultoria",
+        "cta_btn_mailto": "Enviar Email Direto (contacto@riatotai.com)",
+        "cta_confirmed_msg": "Pedido de consultoria registado para o relatório {code}! A equipa RIATOTAI entrará em contacto em breve através de {email} ou pelo telefone {phone}.",
         # Modo Administrador
         "nav_admin": "Admin",
         "admin_eyebrow": "Modo Administrador — Auditoria IA",
@@ -615,6 +641,32 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
             "Audit Report ('Behind the Scenes') explaining step-by-step how the model reached its results."
         ),
         "footer_text": "AI grant proposal and tender analysis tool. Copyright (c) RIATOTAI 2026",
+        "contact_line": "RIATOTAI Contacts: Phone: 222 333 444 | Email: contacto@riatotai.com",
+        "about_contact_title": "Contacts & Consulting Services",
+        "about_contact_text": (
+            "Need specialist support to strengthen your proposal's Responsible Innovation maturity or "
+            "commission the RIATOTAI Premium Consulting Dossier? Reach our team directly:"
+        ),
+        "cta_eyebrow": "RIATOTAI CONSULTING — SPECIALIST SERVICE",
+        "cta_title": "Want to maximize your proposal's approval odds?",
+        "cta_desc": (
+            "Hire RIATOTAI Consulting and receive the exhaustive Premium Dossier: deep dimension-by-dimension "
+            "diagnosis, ready-to-insert proposal paragraphs, TRL positioning strategy, phased execution roadmap, "
+            "and dedicated specialist guidance."
+        ),
+        "btn_hire_consulting": "Hire RIATOTAI Consulting",
+        "cta_dialog_sub": "Our consulting service upgrades this report into a complete Premium Dossier designed to maximize proposal approval.",
+        "cta_dialog_includes": [
+            "Score uplift projection and TRL-tailored strategic diagnosis",
+            "Deep dimension-by-dimension rewrite blueprint with ready-to-insert text",
+            "Phased execution roadmap (Pre-Submission or Resubmission) and final checklist",
+            "Dedicated review session with a RIATOTAI consultant",
+        ],
+        "cta_dialog_notes_lbl": "Notes or submission deadline (optional)",
+        "cta_dialog_notes_ph": "E.g.: Call deadline on the 30th, focus on D09-D16...",
+        "cta_btn_confirm": "Submit Consulting Request",
+        "cta_btn_mailto": "Send Direct Email (contacto@riatotai.com)",
+        "cta_confirmed_msg": "Consulting request registered for report {code}! The RIATOTAI team will reach out shortly via {email} or phone {phone}.",
         # Admin Mode
         "nav_admin": "Admin",
         "admin_eyebrow": "Admin Mode — AI Audit",
@@ -1548,6 +1600,53 @@ def _build_riat_radar_chart(riat_dims: list[dict[str, Any]], lang: str, theme: s
     return fig
 
 
+@st.dialog("Contratar Consultoria RIATOTAI", width="medium")
+def _show_consulting_request_dialog(analysis: dict[str, Any], lang: str, t: dict[str, Any]) -> None:
+    st.markdown(f"### {t['btn_hire_consulting']} — `{analysis['code']}`")
+    st.write(t["cta_dialog_sub"])
+    for item in t["cta_dialog_includes"]:
+        st.markdown(f'<div class="strength-item">{html.escape(item)}</div>', unsafe_allow_html=True)
+
+    st.write("")
+    st.markdown(
+        f'<div class="card-box" style="padding:14px 18px; margin-bottom:12px; border-left:4px solid #c49225;">'
+        f'<strong>RIATOTAI Consulting</strong><br>'
+        f'<span>{"Telefone" if lang == "PT" else "Phone"}: <strong>{backend.COMPANY_PHONE}</strong> &nbsp;|&nbsp; '
+        f'Email: <strong>{backend.COMPANY_EMAIL}</strong></span><br>'
+        f'<span class="small muted">{"Referência do relatório" if lang == "PT" else "Report reference"}: {html.escape(analysis["code"])} ({html.escape(analysis["company_name"])})</span>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+
+    notes = st.text_area(
+        t["cta_dialog_notes_lbl"],
+        placeholder=t["cta_dialog_notes_ph"],
+        height=90,
+        key=f"cta_notes_{analysis['code']}",
+    )
+    c_act1, c_act2 = st.columns(2, gap="small")
+    with c_act1:
+        if st.button(t["cta_btn_confirm"], key=f"cta_submit_{analysis['code']}", type="primary", width="stretch"):
+            st.success(
+                t["cta_confirmed_msg"].format(
+                    code=analysis["code"],
+                    email=backend.COMPANY_EMAIL,
+                    phone=backend.COMPANY_PHONE,
+                )
+            )
+    with c_act2:
+        subj = f"Pedido de Consultoria RIATOTAI - Relatorio {analysis['code']} ({analysis['company_name']})"
+        body = (
+            f"Ola equipa RIATOTAI,%0D%0A%0D%0A"
+            f"Gostaria de contratar o Servico de Consultoria Premium para o relatorio {analysis['code']} "
+            f"({analysis['title']}).%0D%0A"
+            f"Empresa: {analysis['company_name']} (NIF {analysis['company_nif']})%0D%0A"
+            f"{('Notas: ' + notes) if notes.strip() else ''}"
+        )
+        mailto_url = f"mailto:{backend.COMPANY_EMAIL}?subject={subj.replace(' ', '%20')}&body={body.replace(' ', '%20')}"
+        st.link_button(t["cta_btn_mailto"], url=mailto_url, width="stretch")
+
+
 def _render_result_page(
     logo_light_uri: str,
     lang: str,
@@ -1948,6 +2047,30 @@ def _render_result_page(
             st.write("")
             _render_riat_section()
             _render_riat_details_section()
+
+    # CTA de Contratação de Consultoria RIATOTAI no fundo do relatório (visível para o cliente)
+    if not st.session_state.is_admin:
+        st.write("")
+        st.markdown(
+            f"""
+<div class="ai-box" style="border-left:5px solid #c49225; background:linear-gradient(135deg,#002d46 0%,#0b3b57 100%);">
+<div style="font-size:0.75rem; letter-spacing:0.08em; font-weight:700; color:#f2d28b; margin-bottom:4px;">{html.escape(t["cta_eyebrow"])}</div>
+<h3 style="margin:0 0 8px; color:#ffffff;">{html.escape(t["cta_title"])}</h3>
+<p style="margin:0 0 10px; color:#dce9f2;">{html.escape(t["cta_desc"])}</p>
+<p class="small" style="margin:0; color:#f2d28b; font-weight:600;">{html.escape(t["contact_line"])}</p>
+</div>
+""",
+            unsafe_allow_html=True,
+        )
+        cta_l, cta_r = st.columns([1.2, 1.8], gap="small")
+        with cta_l:
+            if st.button(
+                t["btn_hire_consulting"],
+                key=f"btn_hire_cons_{analysis['code']}",
+                type="primary",
+                width="stretch",
+            ):
+                _show_consulting_request_dialog(analysis, lang, t)
 
 
 def _render_reports_history_page(t: dict[str, Any], active_company: dict[str, Any]) -> None:
@@ -2472,6 +2595,10 @@ def _render_about_page(t: dict[str, Any]) -> None:
             st.write("")
             st.markdown(f"### {t['about_sql_title']}")
             st.write(t["about_sql_text"])
+        st.divider()
+        st.markdown(f"### {t['about_contact_title']}")
+        st.write(t["about_contact_text"])
+        st.markdown(f"**{t['contact_line']}**")
 
 
 def _render_footer(logo_light_uri: str, t: dict[str, Any]) -> None:
@@ -2483,7 +2610,10 @@ def _render_footer(logo_light_uri: str, t: dict[str, Any]) -> None:
 <img src="{logo_light_uri}" alt="" />
 <div><strong>RIATOTAI</strong><span>RIAT Optimization Through Artificial Intelligence</span></div>
 </div>
-<p>{t["footer_text"]}</p>
+<div style="text-align:right;">
+<p style="margin:0 0 4px;"><strong>{html.escape(t["contact_line"])}</strong></p>
+<p style="margin:0;">{t["footer_text"]}</p>
+</div>
 </div>
 </footer>
 """,

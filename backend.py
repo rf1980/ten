@@ -29,6 +29,8 @@ ENV_PATH = BASE_DIR / ".env"
 DEFAULT_GEMINI_MODEL = "gemini-3-flash-preview"
 FALLBACK_GEMINI_MODELS = ("gemini-3-flash-preview", "gemini-flash-lite-latest", "gemini-flash-latest")
 MAX_PDF_BYTES = 15 * 1024 * 1024
+COMPANY_PHONE = "222 333 444"
+COMPANY_EMAIL = "contacto@riatotai.com"
 
 # --- AS 16 DIMENSÕES DO REFERENCIAL RIAT (PT / EN) ---
 RIAT_DIMENSIONS: dict[str, dict[str, Any]] = {
@@ -2723,7 +2725,46 @@ def generate_analysis_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
     # --- DETALHE DAS 16 DIMENSÕES RIAT (APÓS DIAGNÓSTICO E PLANO DE MELHORIA) ---
     _draw_riat_details_section(sec_idx)
 
-    return pdf.build("RIATOTAI - AI Grant Proposal & Tender Analysis")
+    # --- BLOCO FINAL DE CONSULTORIA RIATOTAI (CTA COMERCIAL + CONTACTOS) ---
+    gold = (0.769, 0.573, 0.145)
+    cta_title = (
+        "Want to maximize your approval odds? Hire RIATOTAI Consulting"
+        if is_en
+        else "Quer maximizar a probabilidade de aprovação? Contrate a Consultoria RIATOTAI"
+    )
+    cta_desc = (
+        "Upgrade this diagnostic to our exhaustive Premium Consulting Dossier: deep dimension-by-dimension "
+        "rewrite blueprint with ready-to-insert proposal text, TRL strategic diagnosis, phased action roadmap, "
+        "and specialist review to strengthen your submission."
+        if is_en
+        else "Evolua este diagnóstico para o Dossier Premium de Consultoria RIATOTAI: análise exaustiva por "
+        "dimensão com parágrafos prontos a inserir na candidatura, diagnóstico estratégico TRL, roteiro "
+        "faseado de execução e acompanhamento especializado para reforçar a aprovação."
+    )
+    cta_btn = "REQUEST PREMIUM CONSULTING" if is_en else "CONTRATAR CONSULTORIA PREMIUM"
+    cta_contact = (
+        f"Phone: {COMPANY_PHONE}   |   Email: {COMPANY_EMAIL}   |   Ref.: {analysis['code']}"
+        if is_en
+        else f"Telefone: {COMPANY_PHONE}   |   Email: {COMPANY_EMAIL}   |   Ref.: {analysis['code']}"
+    )
+    desc_lines = textwrap.wrap(cta_desc, width=92)
+    cta_h = 68.0 + len(desc_lines) * 11.0
+    pdf.ensure_space(cta_h + 16.0)
+    cta_y = pdf.y - cta_h
+    pdf.rounded_rect(pdf.MARGIN, cta_y, w_usable, cta_h, r=9.0, fill_rgb=navy, stroke_rgb=gold, line_w=1.2)
+    pdf.rounded_rect(pdf.MARGIN, cta_y + cta_h - 4.0, w_usable, 4.0, r=2.0, fill_rgb=gold)
+    pdf.text(pdf.MARGIN + 16.0, cta_y + cta_h - 21.0, cta_title, size=10.4, bold=True, rgb=white)
+    dy_cta = cta_y + cta_h - 35.5
+    for ln in desc_lines:
+        pdf.text(pdf.MARGIN + 16.0, dy_cta, ln, size=8.2, rgb=(0.82, 0.90, 0.96))
+        dy_cta -= 11.0
+    btn_w = 186.0
+    pdf.rounded_rect(pdf.MARGIN + 16.0, cta_y + 11.0, btn_w, 19.0, r=9.5, fill_rgb=gold)
+    pdf.text_centered(pdf.MARGIN + 16.0 + btn_w / 2.0, cta_y + 17.5, cta_btn, size=7.8, bold=True, rgb=navy)
+    pdf.text(pdf.MARGIN + 16.0 + btn_w + 14.0, cta_y + 17.5, cta_contact, size=8.0, bold=True, rgb=(0.95, 0.86, 0.62))
+    pdf.y = cta_y - 10.0
+
+    return pdf.build(f"RIATOTAI  |  Tel.: {COMPANY_PHONE}  |  {COMPANY_EMAIL}")
 
 
 # --- AUDITORIA TÉCNICA ("NOS BASTIDORES") PARA MODO ADMINISTRADOR ---
@@ -3377,4 +3418,4 @@ def generate_premium_consulting_pdf(
             pdf.text_right(pdf.MARGIN + w_usable - 10, cy + 6.0, str(ck.get("status", "")).upper(), size=7.6, bold=True, rgb=gold)
             pdf.y = cy - 5.0
 
-    return pdf.build("RIATOTAI Consulting - Premium Responsible Innovation Dossier")
+    return pdf.build(f"RIATOTAI Consulting  |  Tel.: {COMPANY_PHONE}  |  {COMPANY_EMAIL}")
