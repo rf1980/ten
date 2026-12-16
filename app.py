@@ -146,6 +146,47 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "card_call_sub": "Opcional: se carregado, são identificados os critérios do edital relacionados com as 16 Dimensões de Inovação Responsável (RIAT), complementando-se com as restantes dimensões.",
         "lbl_call_file": "Ficheiro do Edital (PDF, DOCX, TXT)",
         "lbl_call_text": "Ou cole o texto do Edital",
+        "lbl_phase": "Fase da candidatura",
+        "phase_pre": "Pré-Candidatura (Antes de submeter)",
+        "phase_post": "Pós-Candidatura (Já submetida / Resubmissão)",
+        "phase_pre_short": "Pré-Candidatura",
+        "phase_post_short": "Pós-Candidatura",
+        "lbl_trl": "Nível de Maturidade Tecnológica (TRL 1-9)",
+        "trl_weight_hint": "Ponderação RIAT ativa para TRL {trl}: 1.ªs 8 dimensões (D01-D08) = {w1}% | 2.ªs 8 dimensões (D09-D16) = {w2}% — {focus}",
+        "trl_focus_low": "TRL baixo: maior peso em Antecipação, Reflexão, Inclusão, Responsividade, Transparência, Governança, Conformidade Legal e Ética.",
+        "trl_focus_mid": "TRL intermédio: peso equilibrado entre as 1.ªs 8 e as 2.ªs 8 dimensões RIAT.",
+        "trl_focus_high": "TRL elevado: maior peso em impacto Ambiental, Social, Económico, Tecnológico, Organizacional, Educacional, Industrial e Empreendedorismo.",
+        "card_jury_title": "3. Relatório de Avaliação do Júri (Opcional — Pós-Candidatura)",
+        "card_jury_sub": "Opcional: carregue o parecer ou relatório do júri do concurso anterior para cruzar críticas e gerar um plano de resubmissão.",
+        "lbl_jury_file": "Ficheiro do Relatório do Júri (PDF, DOCX, TXT)",
+        "lbl_jury_text": "Ou cole o texto do Relatório do Júri",
+        "lbl_phase_trl": "Fase / Nível TRL",
+        "riat_trl_breakdown": "Ponderação TRL {trl}: D01-D08 = {a1:.1f}% (peso {w1}%) | D09-D16 = {a2:.1f}% (peso {w2}%) | Média Ponderada TRL = {wa:.1f}%",
+        "jury_heading": "Análise do Relatório de Avaliação do Júri (Plano de Resubmissão)",
+        "jury_point_lbl": "Crítica / observação do júri:",
+        "jury_root_lbl": "Causa raiz na candidatura:",
+        "jury_action_lbl": "Ação obrigatória para resubmissão:",
+        "btn_admin_premium": "Premium",
+        "premium_dialog_title": "Consultoria RIATOTAI — Relatório Topo de Gama (Premium)",
+        "premium_intro": (
+            "Produto comercializável do plano de negócios RIATOTAI. Gera um Dossier de Consultoria exaustivo "
+            "com projeção de subida de pontuação, diagnóstico estratégico TRL, blueprint de reescrita por "
+            "dimensão (com parágrafos prontos a inserir na candidatura), roteiro faseado de execução e checklist final."
+        ),
+        "btn_gen_premium": "Gerar Relatório Premium de Consultoria (IA)",
+        "btn_regen_premium": "Regenerar Relatório Premium",
+        "btn_download_premium_pdf": "Exportar Dossier Premium (.pdf)",
+        "btn_download_premium_json": "Exportar Dossier (.json)",
+        "spinner_premium": "A gerar Dossier Premium de Consultoria com IA (análise exaustiva, 20-40s)...",
+        "prem_score_now": "Score Atual",
+        "prem_score_proj": "Score Projetado",
+        "prem_score_gain": "Ganho Estimado",
+        "prem_sec_verdict": "1. Veredito Executivo e Diagnóstico Estratégico TRL",
+        "prem_sec_positioning": "2. Estratégia de Posicionamento Competitivo",
+        "prem_sec_blueprint": "3. Blueprint de Reescrita por Dimensão RIAT (Texto Pronto a Inserir)",
+        "prem_sec_roadmap": "4. Roteiro Faseado de Execução (Pré-Submissão / Resubmissão)",
+        "prem_sec_checklist": "5. Checklist Final de Prontidão para Aprovação",
+        "prem_snippet_lbl": "Parágrafo pronto a inserir na candidatura:",
         "btn_run_analysis": "Analisar Candidatura com IA",
         "err_missing_docs": "Forneça pelo menos a Candidatura / Proposta (ficheiro ou texto). O Edital do Concurso é opcional.",
         "err_invalid_doc_title": "Documento rejeitado na validação automática",
@@ -425,6 +466,47 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "card_call_sub": "Optional: when uploaded, call criteria related to the 16 Responsible Innovation (RIAT) Dimensions are analyzed first, followed by the remaining RIAT dimensions.",
         "lbl_call_file": "Funding Call file (PDF, DOCX, TXT)",
         "lbl_call_text": "Or paste Funding Call text",
+        "lbl_phase": "Submission phase",
+        "phase_pre": "Pre-Submission (Before submitting)",
+        "phase_post": "Post-Submission (Already submitted / Resubmission)",
+        "phase_pre_short": "Pre-Submission",
+        "phase_post_short": "Post-Submission",
+        "lbl_trl": "Technology Readiness Level (TRL 1-9)",
+        "trl_weight_hint": "Active RIAT weighting for TRL {trl}: 1st 8 dimensions (D01-D08) = {w1}% | 2nd 8 dimensions (D09-D16) = {w2}% — {focus}",
+        "trl_focus_low": "Lower TRL: higher weight on Anticipation, Reflection, Inclusion, Responsiveness, Transparency, Governance, Legal Compliance, and Ethics.",
+        "trl_focus_mid": "Mid TRL: balanced weighting between the 1st 8 and 2nd 8 RIAT dimensions.",
+        "trl_focus_high": "Higher TRL: higher weight on Environmental, Social, Economic, Technological, Organizational, Educational, Industrial, and Entrepreneurship.",
+        "card_jury_title": "3. Jury Evaluation Report (Optional — Post-Submission)",
+        "card_jury_sub": "Optional: upload the evaluation panel's feedback report to cross-analyze criticisms and generate a resubmission plan.",
+        "lbl_jury_file": "Jury Evaluation Report file (PDF, DOCX, TXT)",
+        "lbl_jury_text": "Or paste Jury Evaluation Report text",
+        "lbl_phase_trl": "Phase / TRL Level",
+        "riat_trl_breakdown": "TRL {trl} weighting: D01-D08 = {a1:.1f}% (weight {w1}%) | D09-D16 = {a2:.1f}% (weight {w2}%) | TRL-Weighted Avg = {wa:.1f}%",
+        "jury_heading": "Jury Evaluation Report Analysis (Resubmission Plan)",
+        "jury_point_lbl": "Jury criticism / remark:",
+        "jury_root_lbl": "Root cause in proposal:",
+        "jury_action_lbl": "Mandatory resubmission action:",
+        "btn_admin_premium": "Premium",
+        "premium_dialog_title": "RIATOTAI Consulting — Premium Top-Tier Report",
+        "premium_intro": (
+            "Monetizable consulting product of the RIATOTAI business plan. Generates an exhaustive Consulting Dossier "
+            "with score uplift projection, TRL strategic diagnosis, deep dimension rewrite blueprint (with ready-to-insert "
+            "proposal paragraphs), phased execution roadmap, and final approval readiness checklist."
+        ),
+        "btn_gen_premium": "Generate Premium Consulting Report (AI)",
+        "btn_regen_premium": "Regenerate Premium Report",
+        "btn_download_premium_pdf": "Export Premium Dossier (.pdf)",
+        "btn_download_premium_json": "Export Dossier (.json)",
+        "spinner_premium": "Generating exhaustive AI Premium Consulting Dossier (20-40s)...",
+        "prem_score_now": "Current Score",
+        "prem_score_proj": "Projected Score",
+        "prem_score_gain": "Estimated Uplift",
+        "prem_sec_verdict": "1. Executive Verdict & TRL Strategic Diagnosis",
+        "prem_sec_positioning": "2. Competitive Positioning Strategy",
+        "prem_sec_blueprint": "3. Deep RIAT Rewrite Blueprint (Ready-to-Insert Text)",
+        "prem_sec_roadmap": "4. Phased Execution Roadmap",
+        "prem_sec_checklist": "5. Final Approval Readiness Checklist",
+        "prem_snippet_lbl": "Ready-to-insert proposal text:",
         "btn_run_analysis": "Analyze Proposal with AI",
         "err_missing_docs": "Please provide at least the Proposal / Application (file upload or pasted text). The Funding Call is optional.",
         "err_invalid_doc_title": "Document rejected by automatic validation",
@@ -1185,6 +1267,42 @@ def _render_analyze_page(lang: str, t: dict[str, Any], active_company: dict[str,
         st.session_state["txt_prop"] = ""
     if "txt_call" not in st.session_state:
         st.session_state["txt_call"] = ""
+    if "txt_jury" not in st.session_state:
+        st.session_state["txt_jury"] = ""
+
+    # Controlos reativos (fora do st.form) para Fase e Nível TRL
+    with st.container(border=True):
+        cfg_l, cfg_r = st.columns([1.05, 1.25], gap="large")
+        with cfg_l:
+            phase_labels = {"pre": t["phase_pre"], "post": t["phase_post"]}
+            submission_phase = st.radio(
+                t["lbl_phase"],
+                options=["pre", "post"],
+                format_func=lambda k: phase_labels[k],
+                horizontal=True,
+                key="an_phase_radio",
+            )
+        with cfg_r:
+            trl_labels = backend.get_trl_options(lang)
+            sel_trl_idx = st.selectbox(
+                t["lbl_trl"],
+                options=list(range(len(trl_labels))),
+                index=4,
+                format_func=lambda i: trl_labels[i],
+                key="an_trl_select",
+            )
+            trl_level = sel_trl_idx + 1
+
+        w1_f, w2_f, tier = backend.get_trl_weights(trl_level)
+        focus_key = f"trl_focus_{tier}"
+        st.caption(
+            t["trl_weight_hint"].format(
+                trl=trl_level,
+                w1=int(round(w1_f * 100)),
+                w2=int(round(w2_f * 100)),
+                focus=t[focus_key],
+            )
+        )
 
     with st.form("analyze_form"):
         title = st.text_input(t["lbl_analysis_title"], key="an_title")
@@ -1194,13 +1312,25 @@ def _render_analyze_page(lang: str, t: dict[str, Any], active_company: dict[str,
             st.markdown(f'<div class="form-section-title">{t["card_prop_title"]}</div>', unsafe_allow_html=True)
             st.caption(t["card_prop_sub"])
             prop_file = st.file_uploader(t["lbl_prop_file"], type=["pdf", "docx", "txt", "md"], key="up_prop")
-            prop_text = st.text_area(t["lbl_prop_text"], height=220, key="txt_prop")
+            prop_text = st.text_area(t["lbl_prop_text"], height=210, key="txt_prop")
 
         with col_call:
             st.markdown(f'<div class="form-section-title">{t["card_call_title"]}</div>', unsafe_allow_html=True)
             st.caption(t["card_call_sub"])
             call_file = st.file_uploader(t["lbl_call_file"], type=["pdf", "docx", "txt", "md"], key="up_call")
-            call_text = st.text_area(t["lbl_call_text"], height=220, key="txt_call")
+            call_text = st.text_area(t["lbl_call_text"], height=210, key="txt_call")
+
+        jury_file = None
+        jury_text = ""
+        if submission_phase == "post":
+            st.divider()
+            st.markdown(f'<div class="form-section-title">{t["card_jury_title"]}</div>', unsafe_allow_html=True)
+            st.caption(t["card_jury_sub"])
+            jc1, jc2 = st.columns(2, gap="large")
+            with jc1:
+                jury_file = st.file_uploader(t["lbl_jury_file"], type=["pdf", "docx", "txt", "md"], key="up_jury")
+            with jc2:
+                jury_text = st.text_area(t["lbl_jury_text"], height=130, key="txt_jury")
 
         st.write("")
         if st.form_submit_button(t["btn_run_analysis"], type="primary"):
@@ -1216,6 +1346,16 @@ def _render_analyze_page(lang: str, t: dict[str, Any], active_company: dict[str,
                     call_file.name if call_file else None,
                     call_file.getvalue() if call_file else None,
                     call_text,
+                )
+                jury_part, jury_prev = (
+                    backend.prepare_document_part(
+                        "RELATORIO_JURI",
+                        jury_file.name if jury_file else None,
+                        jury_file.getvalue() if jury_file else None,
+                        jury_text,
+                    )
+                    if submission_phase == "post"
+                    else (None, "")
                 )
             except ValueError as err:
                 st.error(str(err))
@@ -1234,6 +1374,10 @@ def _render_analyze_page(lang: str, t: dict[str, Any], active_company: dict[str,
                     call_preview=call_prev,
                     proposal_preview=prop_prev,
                     lang=lang,
+                    submission_phase=submission_phase,
+                    trl_level=trl_level,
+                    jury_part=jury_part,
+                    jury_preview=jury_prev,
                 )
             if err_msg:
                 st.warning(f"Gemini fallback: {err_msg}")
@@ -1259,6 +1403,11 @@ def _render_analyze_page(lang: str, t: dict[str, Any], active_company: dict[str,
                 else (("Texto colado" if lang == "PT" else "Pasted text") if call_text.strip() else "")
             )
             prop_label = prop_file.name if prop_file else ("Texto colado" if lang == "PT" else "Pasted text")
+            jury_label = (
+                jury_file.name
+                if jury_file
+                else (("Texto colado" if lang == "PT" else "Pasted text") if jury_text.strip() else "")
+            ) if submission_phase == "post" else ""
             saved = backend.save_analysis(
                 active_company["id"],
                 title,
@@ -1267,6 +1416,9 @@ def _render_analyze_page(lang: str, t: dict[str, Any], active_company: dict[str,
                 "",
                 res,
                 ai_mode=ai_mode,
+                submission_phase=submission_phase,
+                trl_level=trl_level,
+                jury_filename=jury_label,
             )
             st.session_state.current_analysis_code = saved["code"]
             st.session_state.demo_loaded = False
@@ -1452,7 +1604,21 @@ def _render_result_page(
             unsafe_allow_html=True,
         )
     with top_r:
-        doc_parts = [d for d in (analysis["call_filename"], analysis["proposal_filename"], analysis["riat_filename"]) if d]
+        phase_code = str(analysis.get("submission_phase") or res.get("submission_phase") or "pre").lower()
+        phase_lbl = t["phase_post_short"] if phase_code == "post" else t["phase_pre_short"]
+        trl_lvl = int(analysis.get("trl_level") or res.get("trl_level") or 5)
+        trl_sum = res.get("trl_summary") or backend.compute_trl_weighted_riat(res.get("riat_dimensions") or [], trl_lvl)
+        phase_trl_str = f"{phase_lbl} | TRL {trl_lvl} (D01-D08: {trl_sum['w_first8']}% | D09-D16: {trl_sum['w_second8']}%)"
+        doc_parts = [
+            d
+            for d in (
+                analysis.get("proposal_filename"),
+                analysis.get("call_filename"),
+                analysis.get("jury_filename"),
+                analysis.get("riat_filename"),
+            )
+            if d
+        ]
         docs_str = " + ".join(doc_parts) if doc_parts else "N/D"
         engine_lbl = "Gemini API" if analysis.get("ai_mode") == "gemini" else ("Modo Local" if lang == "PT" else "Local Fallback")
         st.markdown(
@@ -1463,6 +1629,7 @@ def _render_result_page(
 <dt>{t["lbl_code"]}</dt><dd>{html.escape(analysis["code"])}</dd>
 <dt>{t["lbl_date"]}</dt><dd>{html.escape(str(analysis["created_at"])[:10])}</dd>
 <dt>{t["lbl_company_name"]}</dt><dd>{html.escape(analysis["company_name"])} (NIF {html.escape(analysis["company_nif"])})</dd>
+<dt>{t["lbl_phase_trl"]}</dt><dd>{html.escape(phase_trl_str)}</dd>
 <dt>{t["lbl_call_name"]}</dt><dd>{html.escape(str(call_sum.get("call_name") or "N/D"))}</dd>
 <dt>{t["lbl_funding_entity"]}</dt><dd>{html.escape(str(call_sum.get("funding_entity") or "N/D"))}</dd>
 <dt>{t["lbl_documents"]}</dt><dd>{html.escape(docs_str)}</dd>
@@ -1504,9 +1671,20 @@ def _render_result_page(
     def _render_riat_section() -> None:
         if not riat_dims:
             return
+        trl_lvl_r = int(analysis.get("trl_level") or res.get("trl_level") or 5)
+        trl_s = res.get("trl_summary") or backend.compute_trl_weighted_riat(riat_dims, trl_lvl_r)
         with st.container(border=True):
-            riat_avg = sum(float(x.get("score", 0)) for x in riat_dims) / len(riat_dims)
-            st.markdown(f"### {t['riat_heading']} — {t['riat_avg_lbl']}: {riat_avg:.1f}%")
+            st.markdown(f"### {t['riat_heading']} — {t['riat_avg_lbl']}: {trl_s['weighted_score']:.1f}%")
+            st.caption(
+                t["riat_trl_breakdown"].format(
+                    trl=trl_lvl_r,
+                    a1=trl_s["first8_avg"],
+                    w1=trl_s["w_first8"],
+                    a2=trl_s["second8_avg"],
+                    w2=trl_s["w_second8"],
+                    wa=trl_s["weighted_score"],
+                )
+            )
             r_chart_col, r_bars_col = st.columns([1.15, 1], gap="large")
             with r_chart_col:
                 riat_nonce = int(st.session_state.get("riat_radar_nonce", 0))
@@ -1596,6 +1774,47 @@ def _render_result_page(
                     _render_dim_grid(other_dims, show_tag=True)
             else:
                 _render_dim_grid(riat_dims, show_tag=False)
+
+    def _render_jury_feedback_section() -> None:
+        jury_items = res.get("jury_feedback_analysis") or []
+        if not jury_items:
+            return
+        st.write("")
+        with st.container(border=True):
+            st.markdown(f"### {t['jury_heading']}")
+            for ji in jury_items:
+                dims_j = ji.get("related_riat_dimensions") or []
+                dims_lbl = ", ".join(
+                    f"{backend.RIAT_DIMENSIONS[d]['code']} {backend.RIAT_DIMENSIONS[d]['label'][lang]}"
+                    for d in dims_j if d in backend.RIAT_DIMENSIONS
+                )
+                dims_html = (
+                    f'<p class="small" style="margin:4px 0; color:var(--primary-dark); font-weight:600;">'
+                    f'{html.escape(t["crit_related_riat"])} {html.escape(dims_lbl)}</p>'
+                    if dims_lbl
+                    else ""
+                )
+                rc_html = (
+                    f'<p class="small muted" style="margin:4px 0;"><strong>{html.escape(t["jury_root_lbl"])}</strong> '
+                    f'{html.escape(str(ji.get("root_cause", "")))}</p>'
+                    if ji.get("root_cause")
+                    else ""
+                )
+                act_html = (
+                    f'<p class="small" style="margin:4px 0 0;"><strong>{html.escape(t["jury_action_lbl"])}</strong> '
+                    f'{html.escape(str(ji.get("resubmission_action", "")))}</p>'
+                    if ji.get("resubmission_action")
+                    else ""
+                )
+                st.markdown(
+                    f'<div class="card-box" style="padding:14px 16px; margin-bottom:10px; border-left:4px solid var(--primary-dark);">'
+                    f'<p style="margin:0 0 4px;"><strong>{html.escape(t["jury_point_lbl"])}</strong> '
+                    f'{html.escape(str(ji.get("jury_point", "")))}</p>'
+                    f'{dims_html}{rc_html}{act_html}</div>',
+                    unsafe_allow_html=True,
+                )
+
+    _render_jury_feedback_section()
 
     if not criteria:
         mode_msg = (
@@ -1758,8 +1977,13 @@ def _render_reports_history_page(t: dict[str, Any], active_company: dict[str, An
             lvl_names = {"high": t["level_high"], "mid": t["level_mid"], "low": t["level_low"]}
             for rec in records:
                 c1, c2, c3, c4 = st.columns([2.8, 1.2, 0.7, 0.7], vertical_alignment="center")
+                p_lbl = t["phase_post_short"] if rec.get("submission_phase") == "post" else t["phase_pre_short"]
+                trl_r = int(rec.get("trl_level") or 5)
                 with c1:
-                    st.markdown(f"**{rec['code']}** — {rec['company_name']} | *{rec['title']}* ({str(rec['created_at'])[:10]})")
+                    st.markdown(
+                        f"**{rec['code']}** — {rec['company_name']} | *{rec['title']}* "
+                        f"({p_lbl} | TRL {trl_r} | {str(rec['created_at'])[:10]})"
+                    )
                 with c2:
                     st.markdown(f"**{rec['overall_score']:.1f}%** ({lvl_names[rec['level_key']]})")
                 with c3:
@@ -1860,6 +2084,132 @@ def _show_admin_audit_dialog(code: str, lang: str, t: dict[str, Any]) -> None:
         st.json(audit_analysis["result"])
 
 
+@st.dialog("RIATOTAI Consulting — Relatório Topo de Gama (Premium)", width="large")
+def _show_admin_premium_dialog(code: str, lang: str, t: dict[str, Any]) -> None:
+    analysis = backend.get_analysis_by_code(code)
+    if analysis is None:
+        st.warning(t["code_not_found"])
+        return
+
+    phase_lbl = t["phase_post_short"] if analysis.get("submission_phase") == "post" else t["phase_pre_short"]
+    trl_lvl = int(analysis.get("trl_level") or 5)
+    st.markdown(f"### {t['premium_dialog_title']} — `{analysis['code']}`")
+    st.caption(
+        f"{analysis['company_name']} (NIF {analysis['company_nif']}) | {analysis['title']} | "
+        f"{phase_lbl} | TRL {trl_lvl} | {str(analysis['created_at'])[:10]}"
+    )
+
+    premium = analysis.get("premium_report")
+    if not premium:
+        st.info(t["premium_intro"])
+        if st.button(t["btn_gen_premium"], key=f"btn_gen_prem_{code}", type="primary", width="stretch"):
+            with st.spinner(t["spinner_premium"]):
+                prem_data, _, err_msg = backend.generate_premium_consulting_report(analysis, lang=lang)
+                backend.save_premium_report(code, prem_data)
+            if err_msg:
+                st.warning(f"Gemini fallback: {err_msg}")
+            st.rerun()
+        return
+
+    prem_pdf = backend.generate_premium_consulting_pdf(analysis, premium, lang=lang)
+    pb1, pb2, pb3 = st.columns([1.3, 1.0, 1.0], gap="small")
+    with pb1:
+        st.download_button(
+            t["btn_download_premium_pdf"],
+            data=prem_pdf,
+            file_name=f"RIATOTAI_PREMIUM_{analysis['code']}.pdf",
+            mime="application/pdf",
+            type="primary",
+            width="stretch",
+        )
+    with pb2:
+        st.download_button(
+            t["btn_download_premium_json"],
+            data=json.dumps(premium, ensure_ascii=False, indent=2),
+            file_name=f"RIATOTAI_PREMIUM_{analysis['code']}.json",
+            mime="application/json",
+            width="stretch",
+        )
+    with pb3:
+        if st.button(t["btn_regen_premium"], key=f"btn_regen_prem_{code}", width="stretch"):
+            with st.spinner(t["spinner_premium"]):
+                prem_data, _, err_msg = backend.generate_premium_consulting_report(analysis, lang=lang)
+                backend.save_premium_report(code, prem_data)
+            if err_msg:
+                st.warning(f"Gemini fallback: {err_msg}")
+            st.rerun()
+
+    st.write("")
+    cur_sc = float(premium.get("current_score", analysis["overall_score"]))
+    proj_sc = float(premium.get("projected_score", min(96.0, cur_sc + 18.0)))
+    gain_sc = max(0.0, proj_sc - cur_sc)
+    k1, k2, k3 = st.columns(3, gap="medium")
+    for col, lbl, val, col_hex in (
+        (k1, t["prem_score_now"], f"{cur_sc:.1f}%", "#b8860b"),
+        (k2, t["prem_score_proj"], f"{proj_sc:.1f}%", "#198754"),
+        (k3, t["prem_score_gain"], f"+{gain_sc:.1f} pp", "#006894"),
+    ):
+        with col:
+            st.markdown(
+                f'<div class="card-box" style="padding:14px 16px; text-align:center; border-top:3px solid {col_hex};">'
+                f'<div class="small muted" style="font-weight:600;">{html.escape(lbl)}</div>'
+                f'<div style="font-family:Space Grotesk,sans-serif; font-size:1.5rem; font-weight:700; color:{col_hex}; margin-top:4px;">{html.escape(val)}</div>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+
+    st.write("")
+    st.markdown(f"#### {t['prem_sec_verdict']}")
+    st.markdown(
+        f'<div class="card-box" style="padding:14px 18px; margin-bottom:10px;">'
+        f'<p style="margin:0 0 8px;">{html.escape(str(premium.get("executive_verdict", "")))}</p>'
+        f'<p class="small muted" style="margin:0;">{html.escape(str(premium.get("trl_strategic_diagnosis", "")))}</p>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+
+    if premium.get("positioning_strategy"):
+        st.markdown(f"#### {t['prem_sec_positioning']}")
+        st.markdown(
+            f'<div class="card-box" style="padding:14px 18px; margin-bottom:10px;">'
+            f'<p style="margin:0;">{html.escape(str(premium.get("positioning_strategy", "")))}</p>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+    blueprint = premium.get("deep_dimension_blueprint") or []
+    if blueprint:
+        st.markdown(f"#### {t['prem_sec_blueprint']}")
+        for idx_b, bp in enumerate(blueprint, start=1):
+            hdr = f"{bp.get('dimension_code', '')} — {bp.get('dimension_name', '')} ({bp.get('current_score', 0):.0f}% -> {bp.get('target_score', 85):.0f}%)"
+            with st.expander(hdr, expanded=(idx_b <= 2)):
+                st.write(f"**Diagnóstico / Diagnosis:** {bp.get('diagnosis', '')}")
+                st.write(f"**Secção alvo / Target section:** {bp.get('proposal_section_target', '')}")
+                if bp.get("evidence_to_add"):
+                    st.write(f"**Evidência / KPIs:** {bp.get('evidence_to_add', '')}")
+                if bp.get("suggested_text_snippet"):
+                    st.markdown(f"**{t['prem_snippet_lbl']}**")
+                    st.code(str(bp["suggested_text_snippet"]), language="text")
+
+    roadmap = premium.get("action_roadmap") or []
+    if roadmap:
+        st.markdown(f"#### {t['prem_sec_roadmap']}")
+        for rm in roadmap:
+            st.markdown(
+                f'<div class="benefit-item" style="margin-bottom:8px;">'
+                f'<strong>{html.escape(str(rm.get("phase", "")))} ({html.escape(str(rm.get("owner", "")))})</strong>'
+                f'<span>{html.escape(str(rm.get("action", "")))} — <em>{html.escape(str(rm.get("deliverable", "")))}</em></span>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+
+    checklist = premium.get("compliance_checklist") or []
+    if checklist:
+        st.markdown(f"#### {t['prem_sec_checklist']}")
+        for chk in checklist:
+            st.markdown(f'<div class="strength-item">[ ] {html.escape(str(chk))}</div>', unsafe_allow_html=True)
+
+
 def _render_admin_page(lang: str, t: dict[str, Any]) -> None:
     st.markdown(
         f'<div class="section-head-inline"><div class="eyebrow">{t["admin_eyebrow"]}</div>'
@@ -1925,14 +2275,26 @@ def _render_admin_page(lang: str, t: dict[str, Any]) -> None:
         else:
             lvl_names = {"high": t["level_high"], "mid": t["level_mid"], "low": t["level_low"]}
             for rec in filtered:
-                c1, c2, c3, c4, c5 = st.columns([2.5, 1.0, 0.75, 0.75, 0.65], vertical_alignment="center")
+                c1, c2, c3, c4, c5, c6 = st.columns([2.35, 0.9, 0.85, 0.72, 0.68, 0.65], vertical_alignment="center")
+                p_lbl = t["phase_post_short"] if rec.get("submission_phase") == "post" else t["phase_pre_short"]
+                trl_r = int(rec.get("trl_level") or 5)
+                prem_badge = " [Premium]" if rec.get("has_premium") else ""
                 with c1:
                     st.markdown(
-                        f"**{rec['code']}** — {rec['company_name']} (NIF {rec['company_nif']}) | *{rec['title']}* ({str(rec['created_at'])[:10]})"
+                        f"**{rec['code']}**{prem_badge} — {rec['company_name']} (NIF {rec['company_nif']}) | "
+                        f"*{rec['title']}* ({p_lbl} | TRL {trl_r} | {str(rec['created_at'])[:10]})"
                     )
                 with c2:
                     st.markdown(f"**{rec['overall_score']:.1f}%** ({lvl_names[rec['level_key']]})")
                 with c3:
+                    if st.button(
+                        t["btn_admin_premium"],
+                        key=f"adm_prem_{rec['code']}",
+                        type="primary",
+                        width="stretch",
+                    ):
+                        _show_admin_premium_dialog(rec["code"], lang, t)
+                with c4:
                     if st.button(
                         t["btn_admin_audit"],
                         key=f"adm_aud_{rec['code']}",
@@ -1940,12 +2302,12 @@ def _render_admin_page(lang: str, t: dict[str, Any]) -> None:
                         width="stretch",
                     ):
                         _show_admin_audit_dialog(rec["code"], lang, t)
-                with c4:
+                with c5:
                     if st.button(t["btn_open_report"], key=f"adm_open_{rec['code']}", width="stretch"):
                         st.session_state.current_analysis_code = rec["code"]
                         st.session_state.page = "result"
                         st.rerun()
-                with c5:
+                with c6:
                     if st.button(t["btn_delete_report"], key=f"adm_del_{rec['code']}", width="stretch"):
                         backend.delete_analysis(rec["code"])
                         if st.session_state.current_analysis_code == rec["code"]:

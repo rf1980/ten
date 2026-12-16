@@ -49,6 +49,67 @@ RIAT_DIMENSIONS: dict[str, dict[str, Any]] = {
     "Entrepreneurial": {"code": "D16", "label": {"PT": "Empreendedorismo", "EN": "Entrepreneurial"}},
 }
 
+FIRST_8_RIAT_KEYS: tuple[str, ...] = tuple(list(RIAT_DIMENSIONS.keys())[:8])
+SECOND_8_RIAT_KEYS: tuple[str, ...] = tuple(list(RIAT_DIMENSIONS.keys())[8:])
+
+# --- NÍVEIS TRL (TECHNOLOGY READINESS LEVEL 1-9) ---
+TRL_LEVELS: list[dict[str, Any]] = [
+    {"level": 1, "tier": "low", "PT": "TRL 1 - Princípios básicos observados", "EN": "TRL 1 - Basic principles observed"},
+    {"level": 2, "tier": "low", "PT": "TRL 2 - Conceito tecnológico formulado", "EN": "TRL 2 - Technology concept formulated"},
+    {"level": 3, "tier": "low", "PT": "TRL 3 - Prova de conceito experimental", "EN": "TRL 3 - Experimental proof of concept"},
+    {"level": 4, "tier": "low", "PT": "TRL 4 - Tecnologia validada em laboratório", "EN": "TRL 4 - Technology validated in lab"},
+    {"level": 5, "tier": "mid", "PT": "TRL 5 - Tecnologia validada em ambiente relevante", "EN": "TRL 5 - Technology validated in relevant environment"},
+    {"level": 6, "tier": "mid", "PT": "TRL 6 - Tecnologia demonstrada em ambiente relevante", "EN": "TRL 6 - Technology demonstrated in relevant environment"},
+    {"level": 7, "tier": "high", "PT": "TRL 7 - Demonstração de protótipo em ambiente operacional", "EN": "TRL 7 - System prototype demonstration in operational environment"},
+    {"level": 8, "tier": "high", "PT": "TRL 8 - Sistema completo e qualificado", "EN": "TRL 8 - System complete and qualified"},
+    {"level": 9, "tier": "high", "PT": "TRL 9 - Sistema comprovado em ambiente operacional real", "EN": "TRL 9 - Actual system proven in operational environment"},
+]
+
+
+def get_trl_options(lang: str = "PT") -> list[str]:
+    k = "EN" if lang == "EN" else "PT"
+    return [item[k] for item in TRL_LEVELS]
+
+
+def get_trl_label(trl_level: int, lang: str = "PT") -> str:
+    lvl = max(1, min(9, int(trl_level or 5)))
+    k = "EN" if lang == "EN" else "PT"
+    return TRL_LEVELS[lvl - 1][k]
+
+
+def get_trl_weights(trl_level: int) -> tuple[float, float, str]:
+    """Devolve (peso_D01_D08, peso_D09_D16, tier) conforme o TRL.
+
+    Regra RIAT: TRL mais baixo (1-4) dá maior peso às 1ªs 8 dimensões (D01-D08: processo/ética/governação);
+    TRL mais alto (7-9) dá maior peso às 2ªs 8 dimensões (D09-D16: impacto/mercado/industrialização).
+    """
+    lvl = max(1, min(9, int(trl_level or 5)))
+    if lvl <= 4:
+        return 0.65, 0.35, "low"
+    if lvl <= 6:
+        return 0.50, 0.50, "mid"
+    return 0.35, 0.65, "high"
+
+
+def compute_trl_weighted_riat(riat_dims: list[dict[str, Any]], trl_level: int) -> dict[str, Any]:
+    """Calcula a média das 1ªs 8 (D01-D08), 2ªs 8 (D09-D16) e a média ponderada pelo TRL."""
+    lvl = max(1, min(9, int(trl_level or 5)))
+    w1, w2, tier = get_trl_weights(lvl)
+    s1 = [float(d.get("score", 0.0)) for d in riat_dims if d.get("dimension") in FIRST_8_RIAT_KEYS]
+    s2 = [float(d.get("score", 0.0)) for d in riat_dims if d.get("dimension") in SECOND_8_RIAT_KEYS]
+    avg1 = round(sum(s1) / len(s1), 1) if s1 else 0.0
+    avg2 = round(sum(s2) / len(s2), 1) if s2 else 0.0
+    weighted = round(avg1 * w1 + avg2 * w2, 1)
+    return {
+        "trl_level": lvl,
+        "trl_tier": tier,
+        "w_first8": int(round(w1 * 100)),
+        "w_second8": int(round(w2 * 100)),
+        "first8_avg": avg1,
+        "second8_avg": avg2,
+        "weighted_score": weighted,
+    }
+
 # --- SETORES DE ATIVIDADE E CAE-REV.3 OFICIAIS DE PORTUGAL (INE) ---
 PORTUGAL_SECTORS: list[tuple[str, str, str]] = [
     ("A", "A - Agricultura, produção animal, caça, floresta e pesca", "A - Agriculture, forestry and fishing"),
@@ -469,15 +530,29 @@ def init_db(db_path: Path | None = None) -> None:
                 call_filename TEXT NOT NULL DEFAULT '',
                 proposal_filename TEXT NOT NULL DEFAULT '',
                 riat_filename TEXT NOT NULL DEFAULT '',
+                jury_filename TEXT NOT NULL DEFAULT '',
+                submission_phase TEXT NOT NULL DEFAULT 'pre',
+                trl_level INTEGER NOT NULL DEFAULT 5,
                 overall_score REAL NOT NULL,
                 level_key TEXT NOT NULL,
                 ai_mode TEXT NOT NULL DEFAULT 'gemini',
                 result_json TEXT NOT NULL,
+                premium_report_json TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE
             )
             """
         )
+        # Migração segura para bases de dados anteriores
+        a_cols = {str(r["name"]) for r in conn.execute("PRAGMA table_info(analyses)").fetchall()}
+        if "jury_filename" not in a_cols:
+            conn.execute("ALTER TABLE analyses ADD COLUMN jury_filename TEXT NOT NULL DEFAULT ''")
+        if "submission_phase" not in a_cols:
+            conn.execute("ALTER TABLE analyses ADD COLUMN submission_phase TEXT NOT NULL DEFAULT 'pre'")
+        if "trl_level" not in a_cols:
+            conn.execute("ALTER TABLE analyses ADD COLUMN trl_level INTEGER NOT NULL DEFAULT 5")
+        if "premium_report_json" not in a_cols:
+            conn.execute("ALTER TABLE analyses ADD COLUMN premium_report_json TEXT NOT NULL DEFAULT ''")
         conn.commit()
 
 
@@ -692,12 +767,17 @@ def save_analysis(
     riat_filename: str,
     result: dict[str, Any],
     ai_mode: str = "gemini",
+    submission_phase: str = "pre",
+    trl_level: int = 5,
+    jury_filename: str = "",
     db_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Grava uma análise completa (Edital + Candidatura) na base de dados SQL."""
+    """Grava uma análise completa (Pré ou Pós-Candidatura + TRL) na base de dados SQL."""
     overall = float(result.get("overall_score", 0.0))
     overall = max(0.0, min(100.0, overall))
     level_key = _score_to_level(overall)
+    phase_clean = "post" if str(submission_phase).lower() == "post" else "pre"
+    trl_clean = max(1, min(9, int(trl_level or 5)))
     now = _now_iso()
 
     with _get_conn(db_path) as conn:
@@ -706,8 +786,9 @@ def save_analysis(
             """
             INSERT INTO analyses (
                 code, company_id, title, call_filename, proposal_filename, riat_filename,
-                overall_score, level_key, ai_mode, result_json, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                jury_filename, submission_phase, trl_level,
+                overall_score, level_key, ai_mode, result_json, premium_report_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 code,
@@ -716,10 +797,14 @@ def save_analysis(
                 call_filename.strip(),
                 proposal_filename.strip(),
                 riat_filename.strip(),
+                jury_filename.strip(),
+                phase_clean,
+                trl_clean,
                 overall,
                 level_key,
                 str(ai_mode or "gemini"),
                 json.dumps(result),
+                "",
                 now,
             ),
         )
@@ -730,9 +815,24 @@ def save_analysis(
     return saved
 
 
+def save_premium_report(code: str, premium_report: dict[str, Any], db_path: Path | None = None) -> None:
+    """Guarda o Dossier Premium de Consultoria gerado pelo Modo Administrador."""
+    with _get_conn(db_path) as conn:
+        conn.execute(
+            "UPDATE analyses SET premium_report_json = ? WHERE code = ?",
+            (json.dumps(premium_report), code.strip().upper()),
+        )
+        conn.commit()
+
+
 def _hydrate_analysis(row: sqlite3.Row) -> dict[str, Any]:
     d = dict(row)
     d["result"] = json.loads(d.pop("result_json"))
+    raw_prem = str(d.pop("premium_report_json", "") or "").strip()
+    d["premium_report"] = json.loads(raw_prem) if raw_prem else None
+    d.setdefault("submission_phase", "pre")
+    d.setdefault("trl_level", 5)
+    d.setdefault("jury_filename", "")
     return d
 
 
@@ -1189,16 +1289,35 @@ def analyze_proposal_against_call(
     call_preview: str = "",
     proposal_preview: str = "",
     lang: str = "PT",
+    submission_phase: str = "pre",
+    trl_level: int = 5,
+    jury_part: dict[str, Any] | None = None,
+    jury_preview: str = "",
 ) -> tuple[dict[str, Any], str, str | None]:
-    """Analisa a Candidatura face ao Edital (opcional) e às 16 dimensões RIAT via Gemini."""
+    """Analisa a Candidatura em Pré ou Pós-Submissão com ponderação TRL e (opcionalmente) Edital e Relatório do Júri."""
     has_call = call_part is not None
+    phase = "post" if str(submission_phase).lower() == "post" else "pre"
+    has_jury = (phase == "post") and (jury_part is not None)
+    trl = max(1, min(9, int(trl_level or 5)))
+    w1, w2, trl_tier = get_trl_weights(trl)
+    w1_pct, w2_pct = int(round(w1 * 100)), int(round(w2 * 100))
+
     t0 = time.perf_counter()
     input_docs = [
         _describe_part("Candidatura", proposal_part, proposal_preview),
         _describe_part("Edital", call_part, call_preview),
     ]
+    if phase == "post":
+        input_docs.append(_describe_part("Relatorio do Juri", jury_part, jury_preview))
+
     if not is_gemini_configured():
         fb = _fallback_analysis(call_preview, proposal_preview, lang, has_call=has_call)
+        fb["submission_phase"] = phase
+        fb["trl_level"] = trl
+        fb["trl_summary"] = compute_trl_weighted_riat(fb.get("riat_dimensions") or [], trl)
+        fb["jury_feedback_analysis"] = []
+        if not fb.get("validation_failed") and not has_call:
+            fb["overall_score"] = fb["trl_summary"]["weighted_score"]
         fb["audit_trace"] = {
             "timestamp_utc": _now_iso(),
             "engine": "fallback",
@@ -1207,6 +1326,10 @@ def analyze_proposal_against_call(
             "response_mime_type": "local/dict",
             "elapsed_seconds": round(time.perf_counter() - t0, 2),
             "has_call": has_call,
+            "has_jury": has_jury,
+            "submission_phase": phase,
+            "trl_level": trl,
+            "trl_weights": f"D01-D08: {w1_pct}% | D09-D16: {w2_pct}%",
             "input_documents": input_docs,
             "prompt_instructions": "Modo local heuristico (sem chamada a Gemini API).",
             "fallback_reason": "GEMINI_API_KEY nao configurada.",
@@ -1215,69 +1338,112 @@ def analyze_proposal_against_call(
 
     is_en = lang == "EN"
     lang_name = "English" if is_en else "Portugues de Portugal"
+    trl_desc = get_trl_label(trl, "EN" if is_en else "PT")
     comp_ctx = (
         f"Candidato: {company.get('name', '')} | NIF: {company.get('nif', '')} | "
-        f"Setor: {company.get('sector', '') or 'N/D'} | CAE: {company.get('cae', '') or 'N/D'}"
+        f"Setor: {company.get('sector', '') or 'N/D'} | CAE: {company.get('cae', '') or 'N/D'} | "
+        f"TRL: {trl_desc} | Fase: {'POS-CANDIDATURA (resubmissao)' if phase == 'post' else 'PRE-CANDIDATURA'}"
     )
 
     riat_keys_str = ", ".join(RIAT_DIMENSIONS.keys())
+    first8_str = ", ".join(FIRST_8_RIAT_KEYS)
+    second8_str = ", ".join(SECOND_8_RIAT_KEYS)
+    trl_guidance = (
+        f"TRL MATURITY WEIGHTING (CRITICAL — APPLY THIS TO SCORING & PRIORITIZATION):\n"
+        f"- Declared Technology Readiness Level: {trl_desc} (tier: {trl_tier}).\n"
+        f"- First 8 RIAT dimensions ({first8_str}) carry {w1_pct}% weight (Process, Anticipation, Inclusion, Governance, Legal & Ethics — most decisive in low TRL 1-4).\n"
+        f"- Second 8 RIAT dimensions ({second8_str}) carry {w2_pct}% weight (Environmental, Social, Economic, Technological, Organizational, Educational, Industrial & Entrepreneurial — most decisive in high TRL 7-9).\n"
+        f"- Weight your `overall_score`, `risks`, and `recommendations` priority accordingly!\n\n"
+    )
+
+    phase_guidance = (
+        (
+            "EVALUATION PHASE: POST-SUBMISSION (POS-CANDIDATURA — RESUBMISSION IMPROVEMENT):\n"
+            "- This proposal was ALREADY submitted to a funding call. The applicant wants to understand Responsible Innovation weaknesses and prepare a winning resubmission for the next call cycle.\n"
+            + (
+                "- A JURY EVALUATION REPORT was uploaded! Cross-analyze the Jury's criticisms against the Proposal and the 16 RIAT dimensions:\n"
+                "  * Populate `jury_feedback_analysis` with every Responsible Innovation-related criticism/penalty from the Jury Report, mapping it to canonical RIAT dimensions, root cause, and concrete resubmission fix.\n"
+                "  * Prioritize recommendations that directly resolve Jury penalties in Responsible Innovation.\n\n"
+                if has_jury
+                else "- NO Jury Evaluation Report was uploaded. Diagnose likely Responsible Innovation weaknesses that reduce competitiveness and propose concrete resubmission upgrades for the next call cycle. Return `jury_feedback_analysis` as `[]`.\n\n"
+            )
+        )
+        if phase == "post"
+        else (
+            "EVALUATION PHASE: PRE-SUBMISSION (PRE-CANDIDATURA):\n"
+            "- This proposal is being prepared BEFORE final submission. Focus on preventive Responsible Innovation improvements that maximize approval probability before the deadline. Return `jury_feedback_analysis` as `[]`.\n\n"
+        )
+    )
+
     validation_block = (
         "STEP 0 — MANDATORY DOCUMENT VALIDATION (DO THIS FIRST BEFORE ANY SCORING):\n"
         "Verify whether the uploaded Proposal document is genuinely a grant/funding proposal, R&I project application, business investment plan, or project draft submitted by an organization (containing project objectives, scope, activities/methodology, expected results, or budget/work plan).\n"
         "- REJECT (`is_valid_proposal: false`) if the document is NOT a proposal — for example: a cybersecurity guide, user manual, brochure, invoice, CV, general policy/best-practices document, academic paper without a project application, blank template, or unrelated file.\n"
         + (
-            "- Also verify whether Document 1 is genuinely a Funding Call / Tender Notice / Program Regulation (`is_valid_call`). Set `is_valid_call: false` if it is clearly an unrelated document or if the user accidentally swapped documents.\n"
+            "- Also verify whether the Funding Call document is genuinely a Funding Call / Tender Notice / Program Regulation (`is_valid_call`). Set `is_valid_call: false` if it is clearly an unrelated document or if the user accidentally swapped documents.\n"
             if has_call
             else "- Because no Funding Call was uploaded, set `is_valid_call: true`, `detected_call_type: \"\"`, `call_rejection_reason: \"\"`.\n"
         )
-        + "- If `is_valid_proposal` is `false` (or `is_valid_call` is `false`), STOP evaluation: set `overall_score` to 0 and return empty lists `[]` for `eligibility_checks`, `criteria_evaluation`, `riat_dimensions`, `strengths`, `risks`, and `recommendations`, explaining clearly what document was detected and why it was rejected.\n\n"
+        + "- If `is_valid_proposal` is `false` (or `is_valid_call` is `false`), STOP evaluation: set `overall_score` to 0 and return empty lists `[]` for `eligibility_checks`, `criteria_evaluation`, `riat_dimensions`, `jury_feedback_analysis`, `strengths`, `risks`, and `recommendations`, explaining clearly what document was detected and why it was rejected.\n\n"
     )
+
+    doc_list_lines = ["You will receive:"]
+    idx_d = 1
+    if has_call:
+        doc_list_lines.append(f"{idx_d}. DOCUMENT {idx_d}: The Funding Call / Tender Notice (Edital / Aviso do Concurso).")
+        idx_d += 1
+    doc_list_lines.append(f"{idx_d}. DOCUMENT {idx_d}: The Candidate's Proposal / Application (Candidatura).")
+    idx_d += 1
+    if has_jury:
+        doc_list_lines.append(f"{idx_d}. DOCUMENT {idx_d}: The Jury Evaluation Report (Relatorio de Avaliacao do Juri).")
+    doc_list_str = "\n".join(doc_list_lines) + "\n\n"
+
     if has_call:
         docs_desc = (
-            "You will receive:\n"
-            "1. DOCUMENT 1: The Funding Call / Tender Notice (Edital / Aviso do Concurso).\n"
-            "2. DOCUMENT 2: The Candidate's Proposal / Application (Candidatura).\n\n"
+            doc_list_str
             + validation_block
+            + trl_guidance
+            + phase_guidance
             + "STRICT SCOPE — RESPONSIBLE INNOVATION (RIAT) ONLY:\n"
             "Your ONLY mandate is to evaluate the proposal strictly from the perspective of Responsible Innovation (the 16 RIAT Dimensions: "
             f"{riat_keys_str}).\n"
             "- DO NOT evaluate general document structure, writing style, formatting, or generic funding-call criteria that are NOT related to Responsible Innovation.\n\n"
             "TASK (ONLY IF DOCUMENT VALIDATION PASSES):\n"
             "A) Funding Call Criteria Related to Responsible Innovation (RIAT):\n"
-            "   - Inspect Document 1 and identify ONLY the official evaluation criteria that directly relate to one or more of the 16 Responsible Innovation (RIAT) dimensions.\n"
+            "   - Inspect the Funding Call and identify ONLY the official evaluation criteria that directly relate to one or more of the 16 Responsible Innovation (RIAT) dimensions.\n"
             "   - IGNORE any call criteria that have no direct relation to Responsible Innovation (such as pure statistical soundness, scientific novelty, formatting, or administrative eligibility).\n"
             "   - For each RIAT-related call criterion found, evaluate the Proposal against it in `criteria_evaluation` and list the mapped canonical RIAT dimension key(s) in `related_riat_dimensions`.\n"
-            "   - If Document 1 has NO evaluation criteria related to Responsible Innovation (or specifies no evaluation criteria), return `criteria_evaluation` as an empty list `[]`.\n"
-            "   - For `eligibility_checks`: include ONLY mandatory requirements from Document 1 that DIRECTLY belong to Responsible Innovation (e.g., DNSH / environmental compliance, Ethics / GDPR / participant consent, Gender Equality Plan, Open Science / FAIR data, mandatory non-academic stakeholder engagement). STRICTLY EXCLUDE administrative, formatting, anonymization (e.g., triple-blind), budget cap, or pure statistical/methodological rules (e.g., quantitative data). If Document 1 has NO mandatory Responsible Innovation requirements, return `eligibility_checks` as `[]`.\n"
+            "   - If the Funding Call has NO evaluation criteria related to Responsible Innovation (or specifies no evaluation criteria), return `criteria_evaluation` as an empty list `[]`.\n"
+            "   - For `eligibility_checks`: include ONLY mandatory requirements from the Call that DIRECTLY belong to Responsible Innovation (e.g., DNSH / environmental compliance, Ethics / GDPR / participant consent, Gender Equality Plan, Open Science / FAIR data, mandatory non-academic stakeholder engagement). STRICTLY EXCLUDE administrative, formatting, anonymization (e.g., triple-blind), budget cap, or pure statistical/methodological rules. If none exist, return `[]`.\n"
             "B) Complete 16 RIAT Dimensions Evaluation (ALWAYS REQUIRED WHEN VALID):\n"
-            f"   - Evaluate the Proposal across ALL 16 Responsible Innovation (RIAT) dimensions ({riat_keys_str}):\n"
-            "     1. Mark `linked_to_call: true` for dimensions directly connected to the RIAT-related criteria found in Document 1.\n"
+            f"   - Evaluate the Proposal across ALL 16 Responsible Innovation (RIAT) dimensions ({riat_keys_str}), giving specific, concrete evidence and actionable gaps for each:\n"
+            "     1. Mark `linked_to_call: true` for dimensions directly connected to the RIAT-related criteria found in the Funding Call.\n"
             "     2. Mark `linked_to_call: false` for all remaining RIAT dimensions that had no direct relation to the call's criteria, still evaluating them thoroughly.\n"
             "C) Responsible Innovation Strengths, Weaknesses/Risks & Priority Improvement Plan:\n"
-            "   - EVERY item in `strengths` and `risks` MUST focus STRICTLY on Responsible Innovation (referencing the relevant RIAT dimension, e.g., 'D10 Social: ...', 'D08 Ethical: ...'). DO NOT comment on general statistical sampling, scientific novelty, or general proposal formatting.\n"
-            "   - Every item in `recommendations` MUST focus strictly on strengthening Responsible Innovation compliance (either the RIAT-related call criteria or the 16 RIAT dimensions) to maximize funding approval probability.\n"
-            "   - DO NOT include recommendations about document structure, formatting, aesthetics, or non-RIAT administrative/generic criteria. Do NOT include UN SDGs.\n\n"
+            "   - EVERY item in `strengths` and `risks` MUST focus STRICTLY on Responsible Innovation (referencing the relevant RIAT dimension, e.g., 'D10 Social: ...', 'D08 Ethical: ...'). DO NOT comment on general statistical sampling, scientific novelty, or document formatting.\n"
+            "   - Provide 4 to 6 high-impact `recommendations` strictly strengthening Responsible Innovation compliance (and Jury penalties if in post-submission). Do NOT include UN SDGs.\n\n"
         )
     else:
         docs_desc = (
-            "You will receive:\n"
-            "1. DOCUMENT 1: The Candidate's Proposal / Application (Candidatura). (NO Funding Call / Tender Notice was provided.)\n\n"
+            doc_list_str
             + validation_block
+            + trl_guidance
+            + phase_guidance
             + "STRICT SCOPE — RESPONSIBLE INNOVATION (RIAT) ONLY:\n"
             "Your ONLY mandate is to evaluate the proposal strictly from the perspective of Responsible Innovation (the 16 RIAT Dimensions).\n"
             "- DO NOT evaluate general document structure, writing style, statistical methodology, or formatting.\n\n"
-            "TASK (ONLY IF DOCUMENT VALIDATION PASSES):\n"
-            "Because NO Funding Call / Tender Notice was uploaded, evaluate the Proposal EXCLUSIVELY using the 16 RIAT Dimensions:\n"
-            f"- Score the Proposal across ALL 16 Responsible Innovation (RIAT) dimensions ({riat_keys_str}), with `linked_to_call: false` for all 16.\n"
-            "- You MUST return `criteria_evaluation` as an empty list `[]` and `eligibility_checks` as an empty list `[]`.\n"
-            "- EVERY item in `strengths`, `risks`, and `recommendations` MUST focus strictly on the 16 Responsible Innovation (RIAT) dimensions (referencing the relevant RIAT dimension, e.g., 'D09 Environmental: ...').\n"
+            "TASK (ONLY IF DOCUMENT VALIDATION PASSES — DEEP NO-CALL RIAT BENCHMARK):\n"
+            "Because NO Funding Call was uploaded, compensate by delivering an EXTRA-THOROUGH, richly detailed Responsible Innovation benchmark tailored to the company's sector/CAE and declared TRL:\n"
+            f"- Score ALL 16 Responsible Innovation (RIAT) dimensions ({riat_keys_str}) with `linked_to_call: false`, citing specific concrete evidence from the proposal and detailed, practical gaps for every dimension scoring below 85.\n"
+            "- Return `criteria_evaluation` as `[]` and `eligibility_checks` as `[]`.\n"
+            "- Provide 4-5 concrete Responsible Innovation `strengths`, 4-5 concrete Responsible Innovation `risks`, and 5-6 high-impact, TRL-prioritized `recommendations` (each citing the exact RIAT dimension, project area, exact gap, and concrete measurable improvement to add).\n"
             "- DO NOT suggest document structure, formatting, aesthetic, or non-RIAT tweaks. Do NOT include UN SDGs.\n\n"
         )
 
     instructions = (
         f"You are an expert European and Portuguese funding evaluator (Horizon Europe, Portugal 2030, PRR, INESC TEC RIAT). "
         f"Write ALL output text strictly in {lang_name}. Do NOT use any emojis or icon symbols.\n\n"
-        f"COMPANY CONTEXT:\n{comp_ctx}\n\n"
+        f"COMPANY & PROJECT CONTEXT:\n{comp_ctx}\n\n"
         f"{docs_desc}"
         f"Return STRICT JSON with this exact schema:\n"
         "{\n"
@@ -1290,44 +1456,44 @@ def analyze_proposal_against_call(
         '    "call_rejection_reason": "Clear explanation if a call was uploaded and is_valid_call is false, otherwise empty string"\n'
         "  },\n"
         '  "call_summary": {\n'
-        '    "call_name": "Official name/code of the call extracted from Document 1, or N/D if no call was provided",\n'
+        '    "call_name": "Official name/code of the call extracted from the Funding Call, or N/D if no call was provided",\n'
         '    "funding_entity": "Funding authority / program, or N/D",\n'
-        '    "key_focus": "1-2 sentences summarizing the call priorities or the RIAT evaluation focus"\n'
+        '    "key_focus": "1-2 sentences summarizing the call priorities or the TRL-adjusted RIAT evaluation focus"\n'
         "  },\n"
-        '  "overall_score": 0 to 100 (integer/float estimating current alignment and readiness),\n'
-        '  "approval_outlook": "2-3 concise sentences summarizing readiness and main blockers",\n'
+        '  "overall_score": 0 to 100 (integer/float reflecting TRL-weighted RIAT alignment and funding readiness),\n'
+        '  "approval_outlook": "3-4 concise sentences summarizing Responsible Innovation readiness, TRL alignment, and main blockers",\n'
         '  "eligibility_checks": [\n'
-        '    {"requirement": "Mandatory Responsible Innovation requirement from Document 1 ONLY (e.g. DNSH, Ethics/GDPR, Gender Equality, Open Science, Stakeholder engagement)", "status": "cumprido" | "parcial" | "em_falta", "note": "Short justification"}\n'
+        '    {"requirement": "Mandatory Responsible Innovation requirement from Call ONLY (e.g. DNSH, Ethics/GDPR, Gender Equality, Open Science, Stakeholder engagement)", "status": "cumprido" | "parcial" | "em_falta", "note": "Short justification"}\n'
         "  ],\n"
         '  "criteria_evaluation": [\n'
         '    {"criterion": "Official call criterion related to Responsible Innovation (RIAT)", "weight": "e.g. 30% or N/D", "score": 0 to 100, "related_riat_dimensions": ["Environmental", "Social"], "evidence": "What the proposal already shows", "gap": "What is missing or weak"}\n'
         "  ],\n"
+        '  "jury_feedback_analysis": [\n'
+        '    {"jury_point": "Criticism or penalty raised in the Jury Report related to Responsible Innovation", "related_riat_dimensions": ["Inclusion", "Ethical"], "root_cause": "Why the proposal triggered this penalty", "resubmission_action": "Concrete change required for next year resubmission"}\n'
+        "  ],\n"
         '  "riat_dimensions": [\n'
-        '    {"dimension": "Exact English key from the 16 RIAT dimensions list", "score": 0 to 100, "linked_to_call": true | false, "evidence": "Short evidence found in proposal", "gap": "Short gap or empty string if >= 80"}\n'
+        '    {"dimension": "Exact English key from the 16 RIAT dimensions list", "score": 0 to 100, "linked_to_call": true | false, "evidence": "Specific concrete evidence found in proposal", "gap": "Specific concrete gap or empty string if >= 85"}\n'
         "  ],\n"
         '  "strengths": ["Responsible Innovation strength citing the RIAT dimension (e.g., D10 Social: ...)"],\n'
         '  "risks": ["Responsible Innovation weakness/risk citing the RIAT dimension (e.g., D08 Ethical: ...)"],\n'
         '  "recommendations": [\n'
-        '    {"priority": "alta" | "media" | "baixa", "criterion": "Related call criterion or RIAT dimension", "section": "Proposal section to edit", "issue": "Exact weakness found", "suggestion": "Actionable improvement or text to add"}\n'
+        '    {"priority": "alta" | "media" | "baixa", "criterion": "Related call criterion or RIAT dimension", "section": "Project area / objective to strengthen", "issue": "Exact Responsible Innovation gap found", "suggestion": "Concrete measurable improvement to implement"}\n'
         "  ]\n"
         "}"
     )
 
     parts: list[dict[str, Any]] = [{"text": instructions}]
+    doc_num = 1
     if has_call and call_part is not None:
-        parts.append({"text": "--- DOCUMENT 1: EDITAL / AVISO DO CONCURSO ---"})
+        parts.append({"text": f"--- DOCUMENT {doc_num}: EDITAL / AVISO DO CONCURSO ---"})
         parts.append(call_part)
-        parts.append({"text": "--- DOCUMENT 2: CANDIDATURA / PROPOSTA ---"})
-        parts.append(proposal_part)
-        if riat_part is not None:
-            parts.append({"text": "--- DOCUMENT 3: RESULTADOS DO QUESTIONARIO RIAT (INESC TEC) ---"})
-            parts.append(riat_part)
-    else:
-        parts.append({"text": "--- DOCUMENT 1: CANDIDATURA / PROPOSTA ---"})
-        parts.append(proposal_part)
-        if riat_part is not None:
-            parts.append({"text": "--- DOCUMENT 2: RESULTADOS DO QUESTIONARIO RIAT (INESC TEC) ---"})
-            parts.append(riat_part)
+        doc_num += 1
+    parts.append({"text": f"--- DOCUMENT {doc_num}: CANDIDATURA / PROPOSTA ---"})
+    parts.append(proposal_part)
+    doc_num += 1
+    if has_jury and jury_part is not None:
+        parts.append({"text": f"--- DOCUMENT {doc_num}: RELATORIO DE AVALIACAO DO JURI ---"})
+        parts.append(jury_part)
 
     try:
         parsed = _call_gemini_multimodal_json(parts, timeout=85)
@@ -1387,6 +1553,11 @@ def analyze_proposal_against_call(
             lang,
             linked_keys=linked_dim_keys if has_call else None,
         )
+        parsed["submission_phase"] = phase
+        parsed["trl_level"] = trl
+        parsed["trl_summary"] = compute_trl_weighted_riat(parsed["riat_dimensions"], trl)
+        raw_jury = parsed.get("jury_feedback_analysis")
+        parsed["jury_feedback_analysis"] = raw_jury if (has_jury and isinstance(raw_jury, list)) else []
         parsed.setdefault("strengths", [])
         parsed.setdefault("risks", [])
         parsed.setdefault("recommendations", [])
@@ -1397,19 +1568,21 @@ def analyze_proposal_against_call(
             parsed["eligibility_checks"] = []
             for d_item in parsed["riat_dimensions"]:
                 d_item["linked_to_call"] = False
+            parsed["overall_score"] = parsed["trl_summary"]["weighted_score"]
             parsed["call_summary"] = {
                 "call_name": "No funding call provided (RIAT Evaluation)" if is_en else "Sem edital submetido (Avaliação RIAT)",
                 "funding_entity": "N/D",
                 "key_focus": (
-                    "Evaluation performed exclusively against the 16 RIAT dimensions."
+                    f"TRL-weighted evaluation across the 16 RIAT dimensions (TRL {trl}: D01-D08 {w1_pct}% / D09-D16 {w2_pct}%)."
                     if is_en
-                    else "Avaliação realizada exclusivamente segundo as 16 dimensões RIAT."
+                    else f"Avaliação ponderada pelo TRL nas 16 dimensões RIAT (TRL {trl}: D01-D08 {w1_pct}% / D09-D16 {w2_pct}%)."
                 ),
             }
         elif not parsed["criteria_evaluation"]:
             parsed["evaluation_mode"] = "riat_only_no_call_criteria"
             for d_item in parsed["riat_dimensions"]:
                 d_item["linked_to_call"] = False
+            parsed["overall_score"] = parsed["trl_summary"]["weighted_score"]
         else:
             parsed["evaluation_mode"] = "call_and_riat"
 
@@ -1421,6 +1594,10 @@ def analyze_proposal_against_call(
             "response_mime_type": "application/json",
             "elapsed_seconds": round(time.perf_counter() - t0, 2),
             "has_call": has_call,
+            "has_jury": has_jury,
+            "submission_phase": phase,
+            "trl_level": trl,
+            "trl_weights": f"D01-D08: {w1_pct}% | D09-D16: {w2_pct}%",
             "input_documents": input_docs,
             "prompt_instructions": instructions,
             "linked_riat_count": sum(1 for d in parsed["riat_dimensions"] if d.get("linked_to_call")),
@@ -1432,6 +1609,12 @@ def analyze_proposal_against_call(
         return parsed, "gemini", None
     except Exception as exc:
         fb = _fallback_analysis(call_preview, proposal_preview, lang, has_call=has_call)
+        fb["submission_phase"] = phase
+        fb["trl_level"] = trl
+        fb["trl_summary"] = compute_trl_weighted_riat(fb.get("riat_dimensions") or [], trl)
+        fb["jury_feedback_analysis"] = []
+        if not fb.get("validation_failed") and not has_call:
+            fb["overall_score"] = fb["trl_summary"]["weighted_score"]
         fb["audit_trace"] = {
             "timestamp_utc": _now_iso(),
             "engine": "fallback",
@@ -1440,6 +1623,10 @@ def analyze_proposal_against_call(
             "response_mime_type": "local/dict",
             "elapsed_seconds": round(time.perf_counter() - t0, 2),
             "has_call": has_call,
+            "has_jury": has_jury,
+            "submission_phase": phase,
+            "trl_level": trl,
+            "trl_weights": f"D01-D08: {w1_pct}% | D09-D16: {w2_pct}%",
             "input_documents": input_docs,
             "prompt_instructions": instructions,
             "fallback_reason": str(exc),
@@ -1946,12 +2133,21 @@ def generate_analysis_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
 
     # --- LINHA SUPERIOR EM 2 CARTÕES (SCORE RING + IDENTIFICAÇÃO) ---
     call_sum = res.get("call_summary") or {}
-    doc_parts = [d for d in (analysis["call_filename"], analysis["proposal_filename"], analysis["riat_filename"]) if d]
+    phase_code = str(analysis.get("submission_phase") or res.get("submission_phase") or "pre").lower()
+    phase_lbl = (
+        ("Post-Submission (Resubmission)" if is_en else "Pós-Candidatura (Resubmissão)")
+        if phase_code == "post"
+        else ("Pre-Submission" if is_en else "Pré-Candidatura")
+    )
+    trl_lvl = int(analysis.get("trl_level") or res.get("trl_level") or 5)
+    trl_sum = res.get("trl_summary") or compute_trl_weighted_riat(res.get("riat_dimensions") or [], trl_lvl)
+    trl_lbl = f"TRL {trl_lvl} (D01-D08: {trl_sum['w_first8']}% | D09-D16: {trl_sum['w_second8']}%)"
+    doc_parts = [d for d in (analysis.get("proposal_filename"), analysis.get("call_filename"), analysis.get("jury_filename"), analysis.get("riat_filename")) if d]
     docs_str = " + ".join(doc_parts) if doc_parts else "N/D"
     engine_lbl = "Gemini API" if analysis.get("ai_mode") == "gemini" else ("Modo Local" if not is_en else "Local Fallback")
     meta_rows = [
         ("Company" if is_en else "Empresa", f"{analysis['company_name']} (NIF {analysis['company_nif']})"),
-        ("Analysis" if is_en else "Análise", str(analysis["title"])),
+        ("Phase / TRL" if is_en else "Fase / TRL", f"{phase_lbl}  |  {trl_lbl}"),
         ("Funding Call" if is_en else "Edital / Aviso", str(call_sum.get("call_name") or analysis["call_filename"] or "N/D")),
         ("Authority" if is_en else "Entidade", str(call_sum.get("funding_entity") or "N/D")),
         ("Documents" if is_en else "Documentos", docs_str),
@@ -2330,6 +2526,60 @@ def generate_analysis_pdf(analysis: dict[str, Any], lang: str = "PT") -> bytes:
                 ny -= 10.2
             pdf.y = ey_bot - 7.0
         pdf.y -= 18.0
+
+    # --- ANÁLISE DO RELATÓRIO DE AVALIAÇÃO DO JÚRI (PÓS-CANDIDATURA, SE FORNECIDO) ---
+    jury_items = res.get("jury_feedback_analysis") or []
+    if jury_items:
+        pdf.ensure_space(86.0)
+        pdf.section_heading(
+            f"{sec_idx}. Jury Evaluation Report Analysis (Resubmission)"
+            if is_en
+            else f"{sec_idx}. Análise do Relatório de Avaliação do Júri (Resubmissão)"
+        )
+        sec_idx += 1
+        lang_key_j = "EN" if is_en else "PT"
+        for ji in jury_items:
+            crit_l = textwrap.wrap(
+                f"{'Jury point:' if is_en else 'Crítica do júri:'} {str(ji.get('jury_point', ''))}",
+                width=92,
+            )
+            dims_j = ji.get("related_riat_dimensions") or []
+            dims_lbl_j = ", ".join(
+                f"{RIAT_DIMENSIONS[d]['code']} {RIAT_DIMENSIONS[d]['label'][lang_key_j]}"
+                for d in dims_j if d in RIAT_DIMENSIONS
+            )
+            dims_l = textwrap.wrap(
+                f"{'Linked RIAT:' if is_en else 'Dimensões RIAT:'} {dims_lbl_j}",
+                width=92,
+            ) if dims_lbl_j else []
+            rc_l = textwrap.wrap(
+                f"{'Root cause:' if is_en else 'Causa raiz:'} {str(ji.get('root_cause', ''))}",
+                width=92,
+            ) if ji.get("root_cause") else []
+            act_l = textwrap.wrap(
+                f"{'Resubmission action:' if is_en else 'Ação para resubmissão:'} {str(ji.get('resubmission_action', ''))}",
+                width=92,
+            ) if ji.get("resubmission_action") else []
+            jh = 18.0 + (len(crit_l) + len(dims_l) + len(rc_l) + len(act_l)) * 10.6 + 6.0
+            pdf.ensure_space(jh + 8.0)
+            jy_bot = pdf.y - jh
+            pdf.rounded_rect(pdf.MARGIN, jy_bot, w_usable, jh, r=7.0, fill_rgb=surface, stroke_rgb=border, line_w=0.6)
+            pdf.rounded_rect(pdf.MARGIN, jy_bot, 4.0, jh, r=2.0, fill_rgb=primary_dark)
+            jy = pdf.y - 14.0
+            for ln in crit_l:
+                pdf.text(pdf.MARGIN + 12, jy, ln, size=8.6, bold=True, rgb=ink)
+                jy -= 10.8
+            for ln in dims_l:
+                pdf.text(pdf.MARGIN + 12, jy, ln, size=7.9, bold=True, rgb=primary_dark)
+                jy -= 10.4
+            for ln in rc_l:
+                pdf.text(pdf.MARGIN + 12, jy, ln, size=8.1, rgb=muted)
+                jy -= 10.4
+            for ln in act_l:
+                pdf.text(pdf.MARGIN + 12, jy, ln, size=8.2, bold=True, rgb=(0.07, 0.36, 0.22))
+                jy -= 10.6
+            pdf.y = jy_bot - 7.0
+        pdf.y -= 14.0
 
     # --- PONTOS FORTES E FRAGILIDADES/RISCOS EM INOVAÇÃO RESPONSÁVEL (DIAGNÓSTICO ANTES DO PLANO DE AÇÃO) ---
     strengths = res.get("strengths") or []
@@ -2763,3 +3013,367 @@ def generate_admin_audit_pdf(analysis: dict[str, Any], lang: str = "PT") -> byte
             pdf.y -= 10.2
 
     return pdf.build("RIATOTAI - Admin Technical AI Audit Report")
+
+
+# --- RELATÓRIO PREMIUM DE CONSULTORIA ("TOPO DE GAMA" — MONETIZAÇÃO ADMIN) ---
+def _fallback_premium_consulting_report(analysis: dict[str, Any], lang: str = "PT") -> dict[str, Any]:
+    """Gera um Dossier Premium estruturado localmente caso a Gemini API esteja indisponível."""
+    is_en = lang == "EN"
+    lang_key = "EN" if is_en else "PT"
+    res = analysis.get("result") or {}
+    riat_dims = res.get("riat_dimensions") or []
+    trl_lvl = int(analysis.get("trl_level") or res.get("trl_level") or 5)
+    phase = str(analysis.get("submission_phase") or res.get("submission_phase") or "pre").lower()
+    trl_sum = res.get("trl_summary") or compute_trl_weighted_riat(riat_dims, trl_lvl)
+    cur_score = float(analysis.get("overall_score", 0.0))
+    projected = min(96.0, round(cur_score + max(8.0, (92.0 - cur_score) * 0.55), 1))
+
+    sorted_weak = sorted(riat_dims, key=lambda x: float(x.get("score", 0.0)))[:6]
+    blueprint = []
+    for d in sorted_weak:
+        dk = str(d.get("dimension", ""))
+        meta = RIAT_DIMENSIONS.get(dk)
+        lbl = f"{meta['code']} {meta['label'][lang_key]}" if meta else dk
+        sc = float(d.get("score", 0.0))
+        blueprint.append({
+            "dimension": lbl,
+            "current_score": sc,
+            "target_score": min(92.0, round(sc + 22.0, 0)),
+            "consulting_diagnosis": (
+                f"Dimension '{lbl}' currently scores {sc:.0f}%. {d.get('gap') or 'Needs concrete measurable evidence.'}"
+                if is_en
+                else f"A dimensão '{lbl}' apresenta atualmente {sc:.0f}%. {d.get('gap') or 'Necessita de evidências mensuráveis concretas.'}"
+            ),
+            "kpis_to_add": (
+                "Define 2-3 quantitative KPIs with baseline, target value, verification method, and responsible owner."
+                if is_en
+                else "Definir 2 a 3 KPIs quantitativos com linha de base, meta, meio de verificação e responsável."
+            ),
+            "suggested_text_snippet": (
+                f"To ensure excellence in {lbl}, the consortium will implement a dedicated verification protocol with quarterly milestones, documented stakeholder validation, and auditable indicators integrated into the project work plan."
+                if is_en
+                else f"Para assegurar excelência na dimensão {lbl}, a entidade promotora implementará um protocolo dedicado de verificação com marcos trimestrais, validação documentada com partes interessadas e indicadores auditáveis integrados no plano de trabalhos."
+            ),
+        })
+
+    return {
+        "generated_at": _now_iso(),
+        "current_score": cur_score,
+        "projected_score": projected,
+        "executive_verdict": (
+            f"Premium Consulting Assessment ({'Post-Submission Resubmission' if phase == 'post' else 'Pre-Submission'} | TRL {trl_lvl}): "
+            f"Current alignment is {cur_score:.1f}%. By executing the prioritized Responsible Innovation interventions below, the proposal can reach an estimated {projected:.1f}%, substantially raising approval probability."
+            if is_en
+            else f"Parecer Executivo de Consultoria Premium ({'Pós-Candidatura / Resubmissão' if phase == 'post' else 'Pré-Candidatura'} | TRL {trl_lvl}): "
+                 f"O alinhamento atual é de {cur_score:.1f}%. Aplicando as intervenções prioritárias de Inovação Responsável abaixo, estima-se uma subida para {projected:.1f}%, maximizando decisivamente a probabilidade de aprovação."
+        ),
+        "trl_strategic_diagnosis": (
+            f"At TRL {trl_lvl}, the first 8 RIAT dimensions (D01-D08: Process/Ethics/Governance, avg {trl_sum['first8_avg']:.1f}%) carry {trl_sum['w_first8']}% weight, while the second 8 dimensions (D09-D16: Impact/Market/Industrialization, avg {trl_sum['second8_avg']:.1f}%) carry {trl_sum['w_second8']}% weight."
+            if is_en
+            else f"No nível TRL {trl_lvl}, as primeiras 8 dimensões RIAT (D01-D08: Processo/Ética/Governança, média {trl_sum['first8_avg']:.1f}%) têm peso de {trl_sum['w_first8']}%, enquanto as segundas 8 dimensões (D09-D16: Impacto/Mercado/Industrialização, média {trl_sum['second8_avg']:.1f}%) têm peso de {trl_sum['w_second8']}%."
+        ),
+        "positioning_strategy": (
+            "Anchor every proposal section explicitly to Responsible Innovation deliverables, linking ethics, stakeholder co-design, and environmental/industrial KPIs directly to evaluator scoring rubrics."
+            if is_en
+            else "Ancorar explicitamente cada objetivo do projeto a entregáveis de Inovação Responsável, ligando ética, envolvimento de partes interessadas e indicadores ambientais/industriais diretamente aos critérios de avaliação."
+        ),
+        "deep_dimension_blueprint": blueprint,
+        "action_roadmap": [
+            {
+                "phase": "Fase 1 — Correções Críticas (Semana 1-2)" if not is_en else "Phase 1 — Critical Fixes (Weeks 1-2)",
+                "owner": "Coordenação Científica / Técnica" if not is_en else "Technical / Scientific Lead",
+                "actions": "Colmatar lacunas de prioridade ALTA nas dimensões RIAT com maior peso para o TRL declarado." if not is_en else "Resolve HIGH-priority gaps in the highest-weight RIAT dimensions for the declared TRL.",
+                "expected_gain": "+8 a +12 pts",
+            },
+            {
+                "phase": "Fase 2 — Evidências, KPIs e Stakeholders (Semana 3-4)" if not is_en else "Phase 2 — Evidence, KPIs & Stakeholders (Weeks 3-4)",
+                "owner": "Gestão de Projeto e Parceiros" if not is_en else "Project Management & Partners",
+                "actions": "Integrar cartas de apoio de stakeholders, grelha DNSH/Ética/RGPD e metas quantitativas verificáveis." if not is_en else "Integrate stakeholder commitment letters, DNSH/Ethics/GDPR matrix, and verifiable quantitative targets.",
+                "expected_gain": "+6 a +10 pts",
+            },
+            {
+                "phase": "Fase 3 — Revisão Final Pré-Submissão (Semana 5)" if not is_en else "Phase 3 — Final Pre-Submission Audit (Week 5)",
+                "owner": "Consultoria RIATOTAI + Promotor" if not is_en else "RIATOTAI Consulting + Applicant",
+                "actions": "Simulação final no RIATOTAI para validar pontuação >= 85% em todas as dimensões críticas." if not is_en else "Final RIATOTAI dry-run validating >= 85% across all critical RIAT dimensions.",
+                "expected_gain": "+3 a +5 pts",
+            },
+        ],
+        "compliance_checklist": [
+            {"item": "Conformidade Ética, RGPD e Consentimento Informado" if not is_en else "Ethics, GDPR & Informed Consent Compliance", "status": "Verificar" if not is_en else "Verify"},
+            {"item": "Princípio DNSH / Indicadores de Sustentabilidade Ambiental" if not is_en else "DNSH / Environmental Sustainability Indicators", "status": "Verificar" if not is_en else "Verify"},
+            {"item": "Plano de Envolvimento de Partes Interessadas Não Académicas" if not is_en else "Non-Academic Stakeholder Engagement Plan", "status": "Verificar" if not is_en else "Verify"},
+            {"item": "Ciência Aberta / Gestão de Dados FAIR (DMP)" if not is_en else "Open Science / FAIR Data Management Plan (DMP)", "status": "Verificar" if not is_en else "Verify"},
+            {"item": "Plano de Igualdade de Género (GEP) e Governança de Risco" if not is_en else "Gender Equality Plan (GEP) & Risk Governance", "status": "Verificar" if not is_en else "Verify"},
+        ],
+    }
+
+
+def generate_premium_consulting_report(
+    analysis: dict[str, Any],
+    lang: str = "PT",
+) -> tuple[dict[str, Any], str, str | None]:
+    """Gera o Dossier Premium de Consultoria (produto vendável no Modo Admin) via Gemini API."""
+    if not is_gemini_configured():
+        return _fallback_premium_consulting_report(analysis, lang), "fallback", None
+
+    is_en = lang == "EN"
+    lang_name = "English" if is_en else "Portugues de Portugal"
+    res = analysis.get("result") or {}
+    trl_lvl = int(analysis.get("trl_level") or res.get("trl_level") or 5)
+    phase = str(analysis.get("submission_phase") or res.get("submission_phase") or "pre").lower()
+    trl_sum = res.get("trl_summary") or compute_trl_weighted_riat(res.get("riat_dimensions") or [], trl_lvl)
+
+    compact_ctx = {
+        "company": analysis.get("company_name"),
+        "sector": analysis.get("company_sector"),
+        "cae": analysis.get("company_cae"),
+        "title": analysis.get("title"),
+        "submission_phase": phase,
+        "trl_level": trl_lvl,
+        "trl_summary": trl_sum,
+        "overall_score": analysis.get("overall_score"),
+        "call_summary": res.get("call_summary"),
+        "criteria_evaluation": res.get("criteria_evaluation"),
+        "jury_feedback_analysis": res.get("jury_feedback_analysis"),
+        "riat_dimensions": res.get("riat_dimensions"),
+        "strengths": res.get("strengths"),
+        "risks": res.get("risks"),
+        "recommendations": res.get("recommendations"),
+    }
+
+    prompt = (
+        f"You are the Lead Senior Funding & Responsible Innovation Consultant at RIATOTAI Consulting. "
+        f"A paying client purchased our flagship PREMIUM CONSULTING DOSSIER to maximize their grant approval probability. "
+        f"Write ALL output strictly in {lang_name}. Do NOT use any emojis or icon symbols.\n\n"
+        f"BASELINE EVALUATION DATA:\n{json.dumps(compact_ctx, ensure_ascii=False)}\n\n"
+        f"TASK:\n"
+        f"Produce an exhaustive, high-value, actionable consulting dossier focused strictly on Responsible Innovation (16 RIAT dimensions) and TRL {trl_lvl} alignment "
+        f"(remember: for TRL 1-4 D01-D08 carry higher weight; for TRL 7-9 D09-D16 carry higher weight; current weights D01-D08={trl_sum['w_first8']}% / D09-D16={trl_sum['w_second8']}%).\n"
+        f"For the 6 weakest or highest-leverage RIAT dimensions in `deep_dimension_blueprint`, write specific consulting diagnoses, exact measurable KPIs to add, AND a realistic ready-to-insert model paragraph (`suggested_text_snippet`) tailored to THIS exact proposal.\n"
+        f"Provide a 3-phase `action_roadmap` with concrete steps, owners, and realistic expected score gains, plus a 6-item `compliance_checklist`.\n\n"
+        "Return STRICT JSON with this exact schema:\n"
+        "{\n"
+        '  "current_score": float,\n'
+        '  "projected_score": float (realistic target score after implementing the consulting roadmap, <= 98),\n'
+        '  "executive_verdict": "4-5 authoritative sentences summarizing competitive position, approval potential, and key levers",\n'
+        '  "trl_strategic_diagnosis": "3-4 sentences analyzing the balance between D01-D08 and D09-D16 specifically for this TRL",\n'
+        '  "positioning_strategy": "3-4 sentences defining the winning positioning strategy (pre-submission or post-submission resubmission)",\n'
+        '  "deep_dimension_blueprint": [\n'
+        '    {"dimension": "e.g. D09 Ambiental", "current_score": 0-100, "target_score": 0-100, "consulting_diagnosis": "Detailed diagnosis", "kpis_to_add": "Specific quantitative KPIs & evidence", "suggested_text_snippet": "Ready-to-insert model paragraph tailored to the proposal"}\n'
+        "  ],\n"
+        '  "action_roadmap": [\n'
+        '    {"phase": "Phase name & timeframe", "owner": "Responsible role", "actions": "Concrete deliverables and steps", "expected_gain": "e.g. +8 to +12 pts"}\n'
+        "  ],\n"
+        '  "compliance_checklist": [\n'
+        '    {"item": "Specific Responsible Innovation verification item", "status": "Cumprido" | "Reforçar" | "Crítico"}\n'
+        "  ]\n"
+        "}"
+    )
+
+    try:
+        parsed = _call_gemini_multimodal_json([{"text": prompt}], timeout=95)
+        parsed["generated_at"] = _now_iso()
+        parsed["current_score"] = round(float(analysis.get("overall_score", 0.0)), 1)
+        proj = float(parsed.get("projected_score", min(96.0, parsed["current_score"] + 14.0)))
+        parsed["projected_score"] = round(max(parsed["current_score"], min(98.0, proj)), 1)
+        parsed.setdefault("deep_dimension_blueprint", [])
+        parsed.setdefault("action_roadmap", [])
+        parsed.setdefault("compliance_checklist", [])
+        return parsed, "gemini", None
+    except Exception as exc:
+        return _fallback_premium_consulting_report(analysis, lang), "fallback", str(exc)
+
+
+def generate_premium_consulting_pdf(
+    analysis: dict[str, Any],
+    premium: dict[str, Any],
+    lang: str = "PT",
+) -> bytes:
+    """Gera o Dossier Premium de Consultoria RIATOTAI em PDF A4 vetorial (edição vendável com branding Dourado & Azul-Marinho)."""
+    is_en = lang == "EN"
+    res = analysis.get("result") or {}
+    date_str = str(analysis["created_at"])[:10]
+    trl_lvl = int(analysis.get("trl_level") or res.get("trl_level") or 5)
+    phase_code = str(analysis.get("submission_phase") or res.get("submission_phase") or "pre").lower()
+    phase_lbl = (
+        ("Post-Submission (Resubmission)" if is_en else "Pós-Candidatura (Resubmissão)")
+        if phase_code == "post"
+        else ("Pre-Submission" if is_en else "Pré-Candidatura")
+    )
+    trl_sum = res.get("trl_summary") or compute_trl_weighted_riat(res.get("riat_dimensions") or [], trl_lvl)
+
+    run_hdr = (
+        f"RIATOTAI CONSULTING PREMIUM | {analysis['code']} | {analysis['company_name']}"
+        if is_en
+        else f"RIATOTAI CONSULTORIA PREMIUM | {analysis['code']} | {analysis['company_name']}"
+    )
+    pdf = _PDFCanvas(running_header=run_hdr)
+    w_usable = pdf.PAGE_W - 2 * pdf.MARGIN
+
+    navy = (0.000, 0.145, 0.235)
+    navy_soft = (0.045, 0.235, 0.345)
+    gold = (0.780, 0.560, 0.120)
+    gold_soft = (0.992, 0.968, 0.895)
+    primary = (0.000, 0.545, 0.745)
+    primary_dark = (0.000, 0.408, 0.580)
+    surface = (0.980, 0.988, 0.994)
+    border = (0.840, 0.875, 0.905)
+    ink = (0.051, 0.078, 0.110)
+    muted = (0.404, 0.443, 0.482)
+    white = (1.0, 1.0, 1.0)
+    green = (0.098, 0.529, 0.329)
+    green_soft = (0.910, 0.969, 0.937)
+
+    # Cabeçalho Hero Premium (Azul-Marinho + Ouro)
+    pdf.rect(0, pdf.PAGE_H - 98, pdf.PAGE_W, 98, fill_rgb=navy)
+    pdf.rect(0, pdf.PAGE_H - 103, pdf.PAGE_W, 5, fill_rgb=gold)
+    pdf.text(pdf.MARGIN, pdf.PAGE_H - 36, "RIATOTAI CONSULTING", size=20, bold=True, rgb=white)
+    pdf.text(
+        pdf.MARGIN,
+        pdf.PAGE_H - 55,
+        "PREMIUM RESPONSIBLE INNOVATION OPTIMIZATION DOSSIER"
+        if is_en
+        else "DOSSIER PREMIUM DE OTIMIZAÇÃO EM INOVAÇÃO RESPONSÁVEL",
+        size=9.2,
+        bold=True,
+        rgb=(0.97, 0.83, 0.45),
+    )
+    pdf.text(
+        pdf.MARGIN,
+        pdf.PAGE_H - 74,
+        f"{analysis['company_name']} (NIF {analysis['company_nif']})  |  {phase_lbl}  |  TRL {trl_lvl}",
+        size=8.2,
+        rgb=(0.76, 0.89, 0.96),
+    )
+    pill_w, pill_h = 150.0, 42.0
+    pill_x = pdf.PAGE_W - pdf.MARGIN - pill_w
+    pill_y = pdf.PAGE_H - 70.0
+    pdf.rounded_rect(pill_x, pill_y, pill_w, pill_h, r=8.0, fill_rgb=navy_soft, stroke_rgb=gold, line_w=1.0)
+    pdf.text(pill_x + 12, pill_y + 26, "PREMIUM EDITION" if is_en else "EDIÇÃO PREMIUM", size=6.8, bold=True, rgb=(0.97, 0.83, 0.45))
+    pdf.text(pill_x + 12, pill_y + 11, f"{analysis['code']}  |  {date_str}", size=9.4, bold=True, rgb=white)
+    pdf.y = pdf.PAGE_H - 120.0
+
+    # Caixa de Potencial de Valorização (Score Atual -> Score Projetado + Ponderação TRL)
+    cur_sc = float(premium.get("current_score", analysis.get("overall_score", 0.0)))
+    proj_sc = float(premium.get("projected_score", min(96.0, cur_sc + 14.0)))
+    uplift = max(0.0, round(proj_sc - cur_sc, 1))
+    top_h = 84.0
+    ty_bot = pdf.y - top_h
+    pdf.rounded_rect(pdf.MARGIN, ty_bot, w_usable, top_h, r=9.0, fill_rgb=gold_soft, stroke_rgb=gold, line_w=0.9)
+    c_w = w_usable / 3.0
+    for idx_k, (lbl_k, val_k, col_k) in enumerate((
+        ("Current Score" if is_en else "Pontuação Atual", f"{cur_sc:.1f}%", navy),
+        ("Projected Score" if is_en else "Pontuação Projetada", f"{proj_sc:.1f}% (+{uplift:.1f})", green),
+        (f"TRL {trl_lvl} Weights" if is_en else f"Pesos TRL {trl_lvl}", f"D01-08: {trl_sum['w_first8']}% | D09-16: {trl_sum['w_second8']}%", primary_dark),
+    )):
+        cx_k = pdf.MARGIN + idx_k * c_w + c_w / 2.0
+        if idx_k > 0:
+            pdf.line(pdf.MARGIN + idx_k * c_w, ty_bot + 14, pdf.MARGIN + idx_k * c_w, ty_bot + top_h - 14, stroke_rgb=gold, line_w=0.5)
+        pdf.text_centered(cx_k, ty_bot + 56, lbl_k, size=8.0, bold=True, rgb=muted)
+        pdf.text_centered(cx_k, ty_bot + 30, val_k, size=13.5 if idx_k < 2 else 10.2, bold=True, rgb=col_k)
+    pdf.y = ty_bot - 18.0
+
+    # 1. Parecer Executivo, Diagnóstico TRL e Estratégia
+    pdf.section_heading("1. Executive Verdict & TRL Strategic Positioning" if is_en else "1. Parecer Executivo e Posicionamento Estratégico TRL")
+    for sub_t, body_t in (
+        ("Executive Verdict" if is_en else "Parecer Executivo de Competitividade", str(premium.get("executive_verdict") or "")),
+        (f"TRL {trl_lvl} Diagnosis (D01-D08 vs. D09-D16)" if is_en else f"Diagnóstico TRL {trl_lvl} (D01-D08 vs. D09-D16)", str(premium.get("trl_strategic_diagnosis") or "")),
+        ("Winning Positioning Strategy" if is_en else "Estratégia de Posicionamento e Aprovação", str(premium.get("positioning_strategy") or "")),
+    ):
+        if not body_t.strip():
+            continue
+        lines = textwrap.wrap(body_t.strip(), width=92)
+        bh = 26.0 + len(lines) * 11.0
+        pdf.ensure_space(bh + 8)
+        by = pdf.y - bh
+        pdf.rounded_rect(pdf.MARGIN, by, w_usable, bh, r=7.0, fill_rgb=surface, stroke_rgb=border, line_w=0.6)
+        pdf.rounded_rect(pdf.MARGIN, by, 4.0, bh, r=2.0, fill_rgb=gold)
+        pdf.text(pdf.MARGIN + 12, pdf.y - 14.5, sub_t, size=9.2, bold=True, rgb=navy)
+        cy = pdf.y - 27.5
+        for ln in lines:
+            pdf.text(pdf.MARGIN + 12, cy, ln, size=8.3, rgb=ink)
+            cy -= 11.0
+        pdf.y = by - 8.0
+    pdf.y -= 12.0
+
+    # 2. Blueprint Detalhado por Dimensão Prioritária (com Texto Modelo Pronto a Inserir)
+    blueprints = premium.get("deep_dimension_blueprint") or []
+    if blueprints:
+        pdf.ensure_space(110.0)
+        pdf.section_heading(
+            "2. Deep Dimension Blueprint & Ready-to-Insert Proposal Text"
+            if is_en
+            else "2. Blueprint Detalhado por Dimensão e Texto Modelo Pronto a Inserir"
+        )
+        for bp in blueprints:
+            dim_lbl = str(bp.get("dimension", ""))
+            c_s = float(bp.get("current_score", 0))
+            t_s = float(bp.get("target_score", min(95.0, c_s + 20.0)))
+            diag_l = textwrap.wrap(f"{'Diagnosis:' if is_en else 'Diagnóstico:'} {bp.get('consulting_diagnosis', '')}", width=90)
+            kpi_l = textwrap.wrap(f"{'KPIs & Evidence:' if is_en else 'KPIs e Evidências:'} {bp.get('kpis_to_add', '')}", width=90)
+            snip_l = textwrap.wrap(f"{'Model Text to Insert:' if is_en else 'Texto Modelo Sugerido:'} \"{bp.get('suggested_text_snippet', '')}\"", width=88)
+            bh = 30.0 + (len(diag_l) + len(kpi_l) + len(snip_l)) * 10.6 + 10.0
+            pdf.ensure_space(bh + 8)
+            by = pdf.y - bh
+            pdf.rounded_rect(pdf.MARGIN, by, w_usable, bh, r=7.5, fill_rgb=white, stroke_rgb=border, line_w=0.65)
+            pdf.rounded_rect(pdf.MARGIN, by, 4.2, bh, r=2.0, fill_rgb=primary)
+            pdf.text(pdf.MARGIN + 12, pdf.y - 15.0, dim_lbl[:56], size=9.2, bold=True, rgb=navy)
+            badge_sc = f"{c_s:.0f}% -> {t_s:.0f}%"
+            bw_sc = 72.0
+            bx_sc = pdf.MARGIN + w_usable - bw_sc - 8.0
+            pdf.rounded_rect(bx_sc, pdf.y - 18.5, bw_sc, 13.5, r=6.5, fill_rgb=green_soft, stroke_rgb=green, line_w=0.4)
+            pdf.text_centered(bx_sc + bw_sc / 2.0, pdf.y - 14.7, badge_sc, size=7.4, bold=True, rgb=green)
+
+            ty = pdf.y - 29.0
+            for ln in diag_l:
+                pdf.text(pdf.MARGIN + 12, ty, ln, size=8.1, rgb=ink)
+                ty -= 10.6
+            ty -= 2.5
+            for ln in kpi_l:
+                pdf.text(pdf.MARGIN + 12, ty, ln, size=8.1, bold=True, rgb=primary_dark)
+                ty -= 10.6
+            ty -= 3.0
+            for ln in snip_l:
+                pdf.text(pdf.MARGIN + 16, ty, ln, size=8.0, rgb=muted)
+                ty -= 10.6
+            pdf.y = by - 8.0
+        pdf.y -= 12.0
+
+    # 3. Roadmap de Execução Faseado
+    roadmap = premium.get("action_roadmap") or []
+    if roadmap:
+        pdf.ensure_space(90.0)
+        pdf.section_heading("3. Phased Implementation Roadmap" if is_en else "3. Roadmap Faseado de Implementação")
+        for rm in roadmap:
+            act_l = textwrap.wrap(str(rm.get("actions", "")), width=90)
+            rh = 32.0 + len(act_l) * 10.8
+            pdf.ensure_space(rh + 8)
+            ry = pdf.y - rh
+            pdf.rounded_rect(pdf.MARGIN, ry, w_usable, rh, r=7.0, fill_rgb=surface, stroke_rgb=border, line_w=0.6)
+            pdf.rounded_rect(pdf.MARGIN, ry, 4.0, rh, r=2.0, fill_rgb=green)
+            pdf.text(pdf.MARGIN + 12, pdf.y - 15.0, str(rm.get("phase", ""))[:60], size=9.0, bold=True, rgb=navy)
+            gain_txt = str(rm.get("expected_gain", ""))
+            if gain_txt:
+                pdf.text_right(pdf.MARGIN + w_usable - 10, pdf.y - 15.0, gain_txt, size=8.4, bold=True, rgb=green)
+            pdf.text(pdf.MARGIN + 12, pdf.y - 26.0, f"{'Owner:' if is_en else 'Responsável:'} {rm.get('owner', 'N/D')}", size=7.8, bold=True, rgb=muted)
+            ty = pdf.y - 37.5
+            for ln in act_l:
+                pdf.text(pdf.MARGIN + 12, ty, ln, size=8.2, rgb=ink)
+                ty -= 10.8
+            pdf.y = ry - 7.0
+        pdf.y -= 12.0
+
+    # 4. Checklist Final de Conformidade em Inovação Responsável
+    checklist = premium.get("compliance_checklist") or []
+    if checklist:
+        pdf.ensure_space(80.0)
+        pdf.section_heading("4. Final Responsible Innovation Readiness Checklist" if is_en else "4. Checklist Final de Prontidão em Inovação Responsável")
+        for ck in checklist:
+            pdf.ensure_space(22.0)
+            cy = pdf.y - 18.0
+            pdf.rounded_rect(pdf.MARGIN, cy, w_usable, 18.0, r=5.0, fill_rgb=white, stroke_rgb=border, line_w=0.5)
+            pdf.text(pdf.MARGIN + 12, cy + 6.0, str(ck.get("item", ""))[:74], size=8.2, bold=True, rgb=ink)
+            pdf.text_right(pdf.MARGIN + w_usable - 10, cy + 6.0, str(ck.get("status", "")).upper(), size=7.6, bold=True, rgb=gold)
+            pdf.y = cy - 5.0
+
+    return pdf.build("RIATOTAI Consulting - Premium Responsible Innovation Dossier")
