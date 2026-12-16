@@ -1643,7 +1643,7 @@ def _show_consulting_request_dialog(analysis: dict[str, Any], lang: str, t: dict
             f"Empresa: {analysis['company_name']} (NIF {analysis['company_nif']})%0D%0A"
             f"{('Notas: ' + notes) if notes.strip() else ''}"
         )
-        mailto_url = f"mailto:{backend.COMPANY_EMAIL}?subject={subj.replace(' ', '%20')}&body={body.replace(' ', '%20')}"
+        mailto_url = f"mailto:{backend.COMPANY_EMAIL_RECIPIENT}?subject={subj.replace(' ', '%20')}&body={body.replace(' ', '%20')}"
         st.link_button(t["cta_btn_mailto"], url=mailto_url, width="stretch")
 
 

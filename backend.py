@@ -36,6 +36,7 @@ FALLBACK_GEMINI_MODELS = (
 MAX_PDF_BYTES = 15 * 1024 * 1024
 COMPANY_PHONE = "222 333 444"
 COMPANY_EMAIL = "contacto@riatotai.com"
+COMPANY_EMAIL_RECIPIENT = "rfmailbox@gmail.com"
 
 # --- AS 16 DIMENSÕES DO REFERENCIAL RIAT (PT / EN) ---
 RIAT_DIMENSIONS: dict[str, dict[str, Any]] = {
