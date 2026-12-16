@@ -1003,7 +1003,30 @@ def _render_home_page(logo_light_uri: str, t: dict[str, Any]) -> None:
     st.markdown(f'<div class="riat-grid">{dims_html}</div>', unsafe_allow_html=True)
 
 
+def _sector_selectbox(label: str, lang: str, current_val: str, key: str) -> str:
+    """Seletor pesquisável dos 21 setores oficiais CAE-Rev.3 de Portugal (preserva valores antigos)."""
+    opts = backend.get_sector_options(lang)
+    idx = backend.find_sector_option_index(opts, current_val)
+    if current_val.strip() and idx == 0:
+        opts = opts + [current_val.strip()]
+        idx = len(opts) - 1
+    chosen = st.selectbox(label, opts, index=idx, key=key)
+    return backend.normalize_sector_selection(chosen)
+
+
+def _cae_selectbox(label: str, lang: str, current_val: str, key: str) -> str:
+    """Seletor pesquisável de códigos CAE-Rev.3 (5 dígitos) de Portugal (preserva valores antigos)."""
+    opts = backend.get_cae_options(lang)
+    idx = backend.find_cae_option_index(opts, current_val)
+    if current_val.strip() and idx == 0:
+        opts = opts + [current_val.strip()]
+        idx = len(opts) - 1
+    chosen = st.selectbox(label, opts, index=idx, key=key)
+    return backend.extract_cae_code(chosen)
+
+
 def _render_client_page(t: dict[str, Any], active_company: dict[str, Any] | None) -> None:
+    lang = st.session_state.lang
     st.markdown(
         f'<div class="section-head-inline"><div class="eyebrow">{t["client_eyebrow"]}</div>'
         f'<h2 class="section-title">{t["client_title"]}</h2><p class="muted">{t["client_sub"]}</p></div>',
@@ -1033,11 +1056,11 @@ def _render_client_page(t: dict[str, Any], active_company: dict[str, Any] | None
             c1, c2 = st.columns(2)
             with c1:
                 name = st.text_input(t["lbl_company_name"], value=active_company["name"], key="ed_name")
-                sector = st.text_input(t["lbl_sector"], value=active_company["sector"], key="ed_sec")
+                sector = _sector_selectbox(t["lbl_sector"], lang, active_company["sector"], key="ed_sec")
                 cname = st.text_input(t["lbl_contact_name"], value=active_company["contact_name"], key="ed_cn")
             with c2:
                 st.text_input(t["lbl_nif"], value=active_company["nif"], disabled=True, key="ed_nif")
-                cae = st.text_input(t["lbl_cae"], value=active_company["cae"], max_chars=5, key="ed_cae")
+                cae = _cae_selectbox(t["lbl_cae"], lang, active_company["cae"], key="ed_cae")
                 cemail = st.text_input(t["lbl_contact_email"], value=active_company["contact_email"], key="ed_ce")
             if st.form_submit_button(t["btn_update_client"], type="primary"):
                 if not name.strip():
@@ -1093,12 +1116,12 @@ def _render_client_page(t: dict[str, Any], active_company: dict[str, Any] | None
             c1, c2 = st.columns(2)
             with c1:
                 name = st.text_input(t["lbl_company_name"], value="", key="new_name")
-                sector = st.text_input(t["lbl_sector"], value="", key="new_sec")
+                sector = _sector_selectbox(t["lbl_sector"], lang, "", key="new_sec")
                 cname = st.text_input(t["lbl_contact_name"], value="", key="new_cn")
                 pwd1 = st.text_input(t["lbl_password"], type="password", key="new_pwd1")
             with c2:
                 nif = st.text_input(t["lbl_nif"], value="", max_chars=9, key="new_nif")
-                cae = st.text_input(t["lbl_cae"], value="", max_chars=5, key="new_cae")
+                cae = _cae_selectbox(t["lbl_cae"], lang, "", key="new_cae")
                 cemail = st.text_input(t["lbl_contact_email"], value="", key="new_ce")
                 pwd2 = st.text_input(t["lbl_password_confirm"], type="password", key="new_pwd2")
             if st.form_submit_button(t["btn_register_client"], type="primary"):
@@ -1931,6 +1954,7 @@ def _render_admin_page(lang: str, t: dict[str, Any]) -> None:
 
 
 def _render_admin_clients_page(t: dict[str, Any]) -> None:
+    lang = st.session_state.lang
     st.markdown(
         f'<div class="section-head-inline"><div class="eyebrow">{t["admin_clients_eyebrow"]}</div>'
         f'<h2 class="section-title">{t["admin_clients_title"]}</h2><p class="muted">{t["admin_clients_sub"]}</p></div>',
@@ -1943,12 +1967,12 @@ def _render_admin_clients_page(t: dict[str, Any]) -> None:
             c1, c2 = st.columns(2)
             with c1:
                 new_name = st.text_input(t["lbl_company_name"], value="", key="adm_new_name")
-                new_sec = st.text_input(t["lbl_sector"], value="", key="adm_new_sec")
+                new_sec = _sector_selectbox(t["lbl_sector"], lang, "", key="adm_new_sec")
                 new_cn = st.text_input(t["lbl_contact_name"], value="", key="adm_new_cn")
                 new_pwd = st.text_input(t["lbl_password"], type="password", key="adm_new_pwd")
             with c2:
                 new_nif = st.text_input(t["lbl_nif"], value="", max_chars=9, key="adm_new_nif")
-                new_cae = st.text_input(t["lbl_cae"], value="", max_chars=5, key="adm_new_cae")
+                new_cae = _cae_selectbox(t["lbl_cae"], lang, "", key="adm_new_cae")
                 new_ce = st.text_input(t["lbl_contact_email"], value="", key="adm_new_ce")
             if st.form_submit_button(t["btn_create_client"], type="primary"):
                 if not new_name.strip() or not new_nif.strip():
@@ -1984,12 +2008,12 @@ def _render_admin_clients_page(t: dict[str, Any]) -> None:
                 e1, e2 = st.columns(2)
                 with e1:
                     ed_name = st.text_input(t["lbl_company_name"], value=comp_ed["name"], key=f"adm_ed_name_{edit_id}")
-                    ed_sec = st.text_input(t["lbl_sector"], value=comp_ed["sector"], key=f"adm_ed_sec_{edit_id}")
+                    ed_sec = _sector_selectbox(t["lbl_sector"], lang, comp_ed["sector"], key=f"adm_ed_sec_{edit_id}")
                     ed_cn = st.text_input(t["lbl_contact_name"], value=comp_ed["contact_name"], key=f"adm_ed_cn_{edit_id}")
                     ed_pwd = st.text_input(t["lbl_password_optional"], type="password", key=f"adm_ed_pwd_{edit_id}")
                 with e2:
                     ed_nif = st.text_input(t["lbl_nif"], value=comp_ed["nif"], max_chars=9, key=f"adm_ed_nif_{edit_id}")
-                    ed_cae = st.text_input(t["lbl_cae"], value=comp_ed["cae"], max_chars=5, key=f"adm_ed_cae_{edit_id}")
+                    ed_cae = _cae_selectbox(t["lbl_cae"], lang, comp_ed["cae"], key=f"adm_ed_cae_{edit_id}")
                     ed_ce = st.text_input(t["lbl_contact_email"], value=comp_ed["contact_email"], key=f"adm_ed_ce_{edit_id}")
                 if st.form_submit_button(t["btn_save_changes"], type="primary"):
                     try:

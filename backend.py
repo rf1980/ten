@@ -49,6 +49,266 @@ RIAT_DIMENSIONS: dict[str, dict[str, Any]] = {
     "Entrepreneurial": {"code": "D16", "label": {"PT": "Empreendedorismo", "EN": "Entrepreneurial"}},
 }
 
+# --- SETORES DE ATIVIDADE E CAE-REV.3 OFICIAIS DE PORTUGAL (INE) ---
+PORTUGAL_SECTORS: list[tuple[str, str, str]] = [
+    ("A", "A - Agricultura, produção animal, caça, floresta e pesca", "A - Agriculture, forestry and fishing"),
+    ("B", "B - Indústrias extrativas", "B - Mining and quarrying"),
+    ("C", "C - Indústrias transformadoras", "C - Manufacturing"),
+    ("D", "D - Eletricidade, gás, vapor, água quente e fria e ar frio", "D - Electricity, gas, steam and air conditioning supply"),
+    ("E", "E - Captação, tratamento e distribuição de água; saneamento e resíduos", "E - Water supply; sewerage, waste management and remediation"),
+    ("F", "F - Construção", "F - Construction"),
+    ("G", "G - Comércio por grosso e a retalho; reparação de veículos", "G - Wholesale and retail trade; repair of motor vehicles"),
+    ("H", "H - Transportes e armazenagem", "H - Transportation and storage"),
+    ("I", "I - Alojamento, restauração e similares", "I - Accommodation and food service activities"),
+    ("J", "J - Atividades de informação e de comunicação", "J - Information and communication"),
+    ("K", "K - Atividades financeiras e de seguros", "K - Financial and insurance activities"),
+    ("L", "L - Atividades imobiliárias", "L - Real estate activities"),
+    ("M", "M - Atividades de consultoria, científicas, técnicas e similares", "M - Professional, scientific and technical activities"),
+    ("N", "N - Atividades administrativas e dos serviços de apoio", "N - Administrative and support service activities"),
+    ("O", "O - Administração Pública e Defesa; Segurança Social Obrigatória", "O - Public administration and defence; compulsory social security"),
+    ("P", "P - Educação", "P - Education"),
+    ("Q", "Q - Atividades de saúde humana e apoio social", "Q - Human health and social work activities"),
+    ("R", "R - Atividades artísticas, de espetáculos, desportivas e recreativas", "R - Arts, entertainment and recreation"),
+    ("S", "S - Outras atividades de serviços", "S - Other service activities"),
+    ("T", "T - Atividades das famílias empregadoras de pessoal doméstico", "T - Activities of households as employers"),
+    ("U", "U - Atividades dos organismos internacionais e instituições extraterritoriais", "U - Activities of extraterritorial organisations and bodies"),
+]
+
+# Códigos CAE-Rev.3 (5 dígitos) mais representativos em Portugal agrupados por Secção
+PORTUGAL_CAE_CODES: list[tuple[str, str, str]] = [
+    # Secção A - Agricultura, floresta e pesca
+    ("01111", "A", "Cerealicultura (exceto arroz)"),
+    ("01130", "A", "Cultura de produtos hortícolas, raízes e tubérculos"),
+    ("01210", "A", "Viticultura"),
+    ("01261", "A", "Olivicultura"),
+    ("01410", "A", "Criação de bovinos para produção de leite"),
+    ("01500", "A", "Agricultura e produção animal combinadas"),
+    ("02100", "A", "Silvicultura e outras atividades florestais"),
+    ("03111", "A", "Pesca marítima"),
+    ("03210", "A", "Aquicultura em águas salgadas e salobras"),
+    # Secção B - Indústrias extrativas
+    ("08111", "B", "Extração de mármore e outras rochas carbonatadas"),
+    ("08121", "B", "Extração de saibro, areia e pedra britada"),
+    ("08992", "B", "Extração de outros minerais não metálicos, n.e."),
+    # Secção C - Indústrias transformadoras
+    ("10110", "C", "Abate de gado (produção de carne)"),
+    ("10395", "C", "Preparação e conservação de frutos e produtos hortícolas"),
+    ("10412", "C", "Produção de azeite"),
+    ("10510", "C", "Indústrias do leite e derivados"),
+    ("10711", "C", "Panificação"),
+    ("11021", "C", "Produção de vinhos comuns e licorosos"),
+    ("13201", "C", "Tecelagem de fio do tipo algodão"),
+    ("14131", "C", "Confeção de outro vestuário exterior em série"),
+    ("15201", "C", "Fabricação de calçado"),
+    ("16101", "C", "Serração de madeira"),
+    ("16293", "C", "Indústria de preparação da cortiça"),
+    ("17120", "C", "Fabricação de papel e de cartão"),
+    ("17211", "C", "Fabricação de papel e cartão canelado e embalagens"),
+    ("18120", "C", "Outra impressão"),
+    ("20110", "C", "Fabricação de gases industriais"),
+    ("20420", "C", "Fabricação de perfumes, cosméticos e produtos de higiene"),
+    ("20594", "C", "Fabricação de outros produtos químicos diversos, n.e."),
+    ("21100", "C", "Fabricação de produtos farmacêuticos de base"),
+    ("21201", "C", "Fabricação de medicamentos"),
+    ("22210", "C", "Fabricação de chapas, folhas, tubos e perfis de plástico"),
+    ("22220", "C", "Fabricação de embalagens de plástico"),
+    ("22292", "C", "Fabricação de outros artigos de plástico, n.e."),
+    ("23110", "C", "Fabricação de vidro plano"),
+    ("23312", "C", "Fabricação de azulejos, ladrilhos, mosaicos e placas de cerâmica"),
+    ("23510", "C", "Fabricação de cimento"),
+    ("24100", "C", "Siderurgia e fabricação de ferro-ligas"),
+    ("25110", "C", "Fabricação de estruturas de construções metálicas"),
+    ("25620", "C", "Atividades de mecânica geral"),
+    ("25734", "C", "Fabricação de moldes metálicos"),
+    ("26110", "C", "Fabricação de componentes eletrónicos"),
+    ("26200", "C", "Fabricação de computadores e equipamento periférico"),
+    ("26512", "C", "Fabricação de instrumentos e aparelhos de medida e controlo"),
+    ("27110", "C", "Fabricação de motores, geradores e transformadores elétricos"),
+    ("27900", "C", "Fabricação de outro equipamento elétrico"),
+    ("28293", "C", "Fabricação de outras máquinas diversas de uso geral, n.e."),
+    ("28992", "C", "Fabricação de outras máquinas diversas para uso específico"),
+    ("29100", "C", "Fabricação de veículos automóveis"),
+    ("29320", "C", "Fabricação de outros componentes e acessórios para veículos"),
+    ("30111", "C", "Construção de embarcações metálicas e estruturas flutuantes"),
+    ("30300", "C", "Fabricação de aeronaves, veículos espaciais e equipamento"),
+    ("31010", "C", "Fabricação de mobiliário para escritório e comércio"),
+    ("31091", "C", "Fabricação de mobiliário de madeira para outros fins"),
+    ("32502", "C", "Fabricação de material ortopédico, próteses e dispositivos médicos"),
+    ("33120", "C", "Reparação e manutenção de máquinas e equipamentos"),
+    ("33200", "C", "Instalação de máquinas e equipamentos industriais"),
+    # Secção D - Energia
+    ("35111", "D", "Produção de eletricidade de origem hidroelétrica"),
+    ("35113", "D", "Produção de eletricidade de origem eólica, solar e geotérmica"),
+    ("35130", "D", "Distribuição de eletricidade"),
+    ("35140", "D", "Comércio de eletricidade"),
+    ("35210", "D", "Produção de gás"),
+    # Secção E - Água, saneamento e resíduos
+    ("36001", "E", "Captação e tratamento de água"),
+    ("37001", "E", "Recolha e drenagem de águas residuais"),
+    ("38112", "E", "Recolha de outros resíduos não perigosos"),
+    ("38212", "E", "Tratamento e eliminação de outros resíduos não perigosos"),
+    ("38322", "E", "Valorização de resíduos não metálicos (reciclagem)"),
+    ("39000", "E", "Descontaminação e atividades similares"),
+    # Secção F - Construção
+    ("41100", "F", "Promoção imobiliária (desenvolvimento de projetos de edifícios)"),
+    ("41200", "F", "Construção de edifícios (residenciais e não residenciais)"),
+    ("42110", "F", "Construção de estradas e pistas de aeroportos"),
+    ("42220", "F", "Construção de redes de transporte e distribuição de eletricidade e telecomunicações"),
+    ("43210", "F", "Instalação elétrica"),
+    ("43222", "F", "Instalação de climatização"),
+    ("43992", "F", "Outras atividades especializadas de construção diversas, n.e."),
+    # Secção G - Comércio
+    ("45110", "G", "Comércio de veículos automóveis ligeiros"),
+    ("45200", "G", "Manutenção e reparação de veículos automóveis"),
+    ("46190", "G", "Agentes do comércio por grosso misto sem predominância"),
+    ("46390", "G", "Comércio por grosso não especializado de produtos alimentares"),
+    ("46510", "G", "Comércio por grosso de computadores, periféricos e software"),
+    ("46690", "G", "Comércio por grosso de outras máquinas e equipamentos"),
+    ("46900", "G", "Comércio por grosso não especializado"),
+    ("47111", "G", "Comércio a retalho em supermercados e hipermercados"),
+    ("47410", "G", "Comércio a retalho de computadores, periféricos e software"),
+    ("47730", "G", "Comércio a retalho de produtos farmacêuticos"),
+    ("47910", "G", "Comércio a retalho por correspondência ou via Internet"),
+    # Secção H - Transportes e armazenagem
+    ("49392", "H", "Outros transportes terrestres de passageiros diversos, n.e."),
+    ("49410", "H", "Transportes rodoviários de mercadorias"),
+    ("50200", "H", "Transportes marítimos de mercadorias"),
+    ("51100", "H", "Transportes aéreos de passageiros"),
+    ("52102", "H", "Armazenagem não frigorífica"),
+    ("52291", "H", "Organização do transporte (transitários e logística)"),
+    ("53200", "H", "Outras atividades postais e de courier"),
+    # Secção I - Alojamento e restauração
+    ("55111", "I", "Hotéis com restaurante"),
+    ("55201", "I", "Alojamento mobilado para turistas"),
+    ("56101", "I", "Restaurantes tipo tradicional"),
+    ("56210", "I", "Fornecimento de refeições para eventos (catering)"),
+    # Secção J - Informação e comunicação
+    ("58290", "J", "Edição de outros programas informáticos"),
+    ("61100", "J", "Atividades de telecomunicações por fio"),
+    ("61200", "J", "Atividades de telecomunicações sem fio"),
+    ("62010", "J", "Atividades de programação informática"),
+    ("62020", "J", "Atividades de consultoria em informática"),
+    ("62030", "J", "Gestão e exploração de equipamento informático"),
+    ("62090", "J", "Outras atividades relacionadas com tecnologias da informação"),
+    ("63110", "J", "Atividades de processamento de dados, domiciliação e cloud"),
+    ("63120", "J", "Portais web"),
+    # Secção K - Finanças e seguros
+    ("64190", "K", "Outra intermediação monetária (banca)"),
+    ("64202", "K", "Atividades das sociedades gestoras de participações sociais (SGPS)"),
+    ("64992", "K", "Outras atividades de serviços financeiros, n.e. (Fintech)"),
+    ("65120", "K", "Seguros não vida"),
+    ("66190", "K", "Outras atividades auxiliares de serviços financeiros"),
+    # Secção L - Imobiliário
+    ("68100", "L", "Compra e venda de bens imobiliários"),
+    ("68200", "L", "Arrendamento de bens imobiliários"),
+    ("68311", "L", "Mediação imobiliária"),
+    # Secção M - Consultoria, científicas e técnicas
+    ("69101", "M", "Atividades jurídicas"),
+    ("69200", "M", "Atividades de contabilidade, auditoria e consultoria fiscal"),
+    ("70220", "M", "Outras atividades de consultoria para os negócios e a gestão"),
+    ("71110", "M", "Atividades de arquitetura"),
+    ("71120", "M", "Atividades de engenharia e técnicas afins"),
+    ("71200", "M", "Atividades de ensaios e análises técnicas"),
+    ("72110", "M", "Investigação e desenvolvimento em biotecnologia"),
+    ("72190", "M", "Outra investigação e desenvolvimento das ciências físicas e naturais"),
+    ("72200", "M", "Investigação e desenvolvimento das ciências sociais e humanas"),
+    ("73110", "M", "Agências de publicidade e marketing"),
+    ("73200", "M", "Estudos de mercado e sondagens de opinião"),
+    ("74100", "M", "Atividades de design"),
+    ("74900", "M", "Outras atividades de consultoria, científicas e técnicas, n.e."),
+    # Secção N - Serviços administrativos e de apoio
+    ("77110", "N", "Aluguer de veículos automóveis ligeiros"),
+    ("78100", "N", "Atividades das empresas de seleção e colocação de pessoal"),
+    ("79110", "N", "Atividades das agências de viagem"),
+    ("80100", "N", "Atividades de segurança privada"),
+    ("81210", "N", "Atividades de limpeza geral em edifícios"),
+    ("82300", "N", "Organização de feiras, congressos e outros eventos similares"),
+    ("82990", "N", "Outras atividades de serviços de apoio prestados às empresas, n.e."),
+    # Secção O - Administração Pública
+    ("84113", "O", "Administração local (municípios e freguesias)"),
+    ("84121", "O", "Regulação das atividades de saúde, educação e serviços sociais"),
+    ("84130", "O", "Regulação e apoio às atividades económicas"),
+    # Secção P - Educação
+    ("85320", "P", "Ensino secundário tecnológico, artístico e profissional"),
+    ("85420", "P", "Ensino superior (universidades e politécnicos)"),
+    ("85591", "P", "Formação profissional"),
+    ("85600", "P", "Atividades de serviços de apoio à educação"),
+    # Secção Q - Saúde humana e apoio social
+    ("86100", "Q", "Atividades dos estabelecimentos de saúde com internamento"),
+    ("86210", "Q", "Atividades de prática médica de clínica geral em ambulatório"),
+    ("86220", "Q", "Atividades de prática médica de clínica especializada"),
+    ("86906", "Q", "Outras atividades de saúde humana, n.e."),
+    ("87301", "Q", "Atividades de apoio social para pessoas idosas com alojamento"),
+    ("88990", "Q", "Outras atividades de apoio social sem alojamento (IPSS / ONG)"),
+    # Secção R - Cultura, desporto e lazer
+    ("90010", "R", "Atividades das artes do espetáculo"),
+    ("91020", "R", "Atividades dos museus"),
+    ("93110", "R", "Gestão de instalações desportivas"),
+    ("93293", "R", "Organização de atividades de animação turística"),
+    # Secção S - Outras atividades de serviços
+    ("94110", "S", "Atividades de organizações económicas e patronais"),
+    ("94120", "S", "Atividades de organizações profissionais"),
+    ("94995", "S", "Outras atividades associativas, n.e. (associações sem fins lucrativos)"),
+    ("95110", "S", "Reparação de computadores e de equipamento periférico"),
+    ("96093", "S", "Outras atividades de serviços pessoais diversas, n.e."),
+    # Secção T e U
+    ("97000", "T", "Atividades das famílias empregadoras de pessoal doméstico"),
+    ("99000", "U", "Atividades dos organismos internacionais e instituições extraterritoriais"),
+]
+
+
+def get_sector_options(lang: str = "PT") -> list[str]:
+    """Devolve a lista oficial das 21 secções CAE-Rev.3 de Portugal (com opção vazia inicial)."""
+    idx = 2 if lang == "EN" else 1
+    empty_lbl = "Select activity sector..." if lang == "EN" else "Selecionar setor de atividade..."
+    return [empty_lbl] + [row[idx] for row in PORTUGAL_SECTORS]
+
+
+def get_cae_options(lang: str = "PT") -> list[str]:
+    """Devolve a lista de códigos CAE-Rev.3 (5 dígitos) formatados como 'CODIGO - Designação'."""
+    empty_lbl = "Select primary CAE code..." if lang == "EN" else "Selecionar CAE principal..."
+    return [empty_lbl] + [f"{code} - {desc}" for code, _sec, desc in PORTUGAL_CAE_CODES]
+
+
+def extract_cae_code(selection: str) -> str:
+    """Extrai o código numérico de 5 dígitos de uma opção CAE selecionada."""
+    txt = str(selection or "").strip()
+    if not txt or txt.startswith("Selecionar ") or txt.startswith("Select "):
+        return ""
+    head = txt.split(" - ", 1)[0].strip()
+    return head[:5]
+
+
+def normalize_sector_selection(selection: str) -> str:
+    """Normaliza a seleção do setor (devolve '' para a opção placeholder)."""
+    txt = str(selection or "").strip()
+    if not txt or txt.startswith("Selecionar ") or txt.startswith("Select "):
+        return ""
+    return txt
+
+
+def find_cae_option_index(options: list[str], current_cae: str) -> int:
+    """Devolve o índice na lista de opções CAE correspondente ao código gravado."""
+    cleaned = str(current_cae or "").strip()
+    if not cleaned:
+        return 0
+    for i, opt in enumerate(options):
+        if opt.startswith(f"{cleaned} - ") or opt == cleaned:
+            return i
+    return 0
+
+
+def find_sector_option_index(options: list[str], current_sector: str) -> int:
+    """Devolve o índice na lista de setores correspondente ao valor gravado."""
+    cleaned = str(current_sector or "").strip()
+    if not cleaned:
+        return 0
+    low = cleaned.lower()
+    for i, opt in enumerate(options):
+        if opt.lower() == low or (len(cleaned) >= 2 and opt.lower().startswith(low[:2]) and cleaned[1:2] == " "):
+            return i
+    return 0
+
 
 # --- CONFIGURAÇÃO GEMINI (.env) ---
 def _read_env_file(env_path: Path = ENV_PATH) -> dict[str, str]:
