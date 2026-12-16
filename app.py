@@ -1,5 +1,6 @@
 import base64
 import html
+import importlib
 import json
 from pathlib import Path
 from typing import Any
@@ -8,6 +9,9 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import backend
+
+if getattr(backend, "_MODULE_MTIME", None) != Path(backend.__file__).resolve().stat().st_mtime:
+    backend = importlib.reload(backend)
 
 # Configuração da página
 st.set_page_config(

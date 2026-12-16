@@ -23,6 +23,7 @@ from typing import Any, Iterator
 import requests
 
 BASE_DIR = Path(__file__).resolve().parent
+_MODULE_MTIME = Path(__file__).resolve().stat().st_mtime
 DB_PATH = BASE_DIR / "riatotai_analyzer.db"
 ENV_PATH = BASE_DIR / ".env"
 DEFAULT_GEMINI_MODEL = "gemini-3-flash-preview"
