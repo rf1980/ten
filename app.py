@@ -1676,6 +1676,18 @@ def _render_result_page(
         return
 
     res = analysis["result"]
+    if analysis.get("ai_mode") != "gemini":
+        fb_reason = str((res.get("audit_trace") or {}).get("fallback_reason") or "").strip()
+        if lang == "PT":
+            msg = "Esta análise foi executada em Modo Local de recurso porque a Gemini API não respondeu."
+            if fb_reason:
+                msg += f" Motivo técnico: {fb_reason}"
+        else:
+            msg = "This analysis ran in Local Fallback Mode because the Gemini API did not respond."
+            if fb_reason:
+                msg += f" Technical reason: {fb_reason}"
+        st.warning(msg)
+
     lvl_map = {
         "high": (t["level_high"], "#198754"),
         "mid": (t["level_mid"], "#e6a700"),

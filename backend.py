@@ -27,7 +27,12 @@ _MODULE_MTIME = Path(__file__).resolve().stat().st_mtime
 DB_PATH = BASE_DIR / "riatotai_analyzer.db"
 ENV_PATH = BASE_DIR / ".env"
 DEFAULT_GEMINI_MODEL = "gemini-3-flash-preview"
-FALLBACK_GEMINI_MODELS = ("gemini-3-flash-preview", "gemini-flash-lite-latest", "gemini-flash-latest")
+FALLBACK_GEMINI_MODELS = (
+    "gemini-3-flash-preview",
+    "gemini-3.1-flash-lite",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-flash-lite-latest",
+)
 MAX_PDF_BYTES = 15 * 1024 * 1024
 COMPANY_PHONE = "222 333 444"
 COMPANY_EMAIL = "contacto@riatotai.com"
@@ -956,31 +961,41 @@ def _call_gemini_multimodal_json(parts: list[dict[str, Any]], timeout: int = 60)
     last_err: Exception | None = None
     for m_name in candidate_models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{m_name}:generateContent"
-        try:
-            resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
-            if resp.status_code in (404, 429, 500, 503):
-                last_err = RuntimeError(f"Modelo {m_name} indisponivel (HTTP {resp.status_code}).")
-                continue
-            resp.raise_for_status()
-            data = resp.json()
-            candidates = data.get("candidates") or []
-            if not candidates:
-                raise ValueError("Resposta Gemini sem candidatos.")
-            out_parts = candidates[0].get("content", {}).get("parts") or []
-            raw_text = "".join(str(p.get("text", "")) for p in out_parts if not p.get("thought")).strip()
-            if raw_text.startswith("```"):
-                raw_text = raw_text.strip("`")
-                if raw_text.lower().startswith("json"):
-                    raw_text = raw_text[4:].strip()
-            parsed = json.loads(raw_text)
-            if not isinstance(parsed, dict):
-                raise ValueError("JSON devolvido pelo Gemini nao e um objeto.")
-            global _LAST_GEMINI_MODEL
-            _LAST_GEMINI_MODEL = m_name
-            return parsed
-        except Exception as exc:
-            last_err = exc
-            continue
+        for attempt in range(2):
+            try:
+                resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
+                if resp.status_code in (429, 500, 503) and attempt == 0:
+                    last_err = RuntimeError(f"Modelo {m_name} indisponivel (HTTP {resp.status_code}).")
+                    time.sleep(2.0)
+                    continue
+                if resp.status_code in (404, 429, 500, 503):
+                    last_err = RuntimeError(f"Modelo {m_name} indisponivel (HTTP {resp.status_code}).")
+                    break
+                resp.raise_for_status()
+                data = resp.json()
+                candidates = data.get("candidates") or []
+                if not candidates:
+                    raise ValueError("Resposta Gemini sem candidatos.")
+                out_parts = candidates[0].get("content", {}).get("parts") or []
+                raw_text = "".join(str(p.get("text", "")) for p in out_parts if not p.get("thought")).strip()
+                if raw_text.startswith("```"):
+                    raw_text = raw_text.strip("`")
+                    if raw_text.lower().startswith("json"):
+                        raw_text = raw_text[4:].strip()
+                if not raw_text.startswith("{"):
+                    s_idx = raw_text.find("{")
+                    e_idx = raw_text.rfind("}")
+                    if s_idx != -1 and e_idx > s_idx:
+                        raw_text = raw_text[s_idx : e_idx + 1]
+                parsed = json.loads(raw_text)
+                if not isinstance(parsed, dict):
+                    raise ValueError("JSON devolvido pelo Gemini nao e um objeto.")
+                global _LAST_GEMINI_MODEL
+                _LAST_GEMINI_MODEL = m_name
+                return parsed
+            except Exception as exc:
+                last_err = exc
+                break
     raise last_err or RuntimeError("Nao foi possivel contactar a Gemini API.")
 
 
@@ -1499,7 +1514,7 @@ def analyze_proposal_against_call(
         parts.append(jury_part)
 
     try:
-        parsed = _call_gemini_multimodal_json(parts, timeout=85)
+        parsed = _call_gemini_multimodal_json(parts, timeout=120)
         doc_val = parsed.get("document_validation")
         if not isinstance(doc_val, dict):
             doc_val = {}
